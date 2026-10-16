@@ -1,92 +1,65 @@
-# Project 250
+# Web-project-250
 
-> A school management system built with Go — Web Technology project
-
----
-
-## What is this?
-
-A full-stack school management web app. Built as a university project
-but designed to actually solve real problems schools face.
-
-Not just another student CRUD app.
+> School Monitor & Management System  
+> Web Technology Project — Built with Go, SQLite, and Tailwind CSS.
 
 ---
 
-## Stack
-
-- **Backend** — Go (`net/http` + `gorilla/mux`)
-- **Database** — SQLite
-- **Frontend** — Go HTML templates + Tailwind CSS + Vanilla JS
-- **Auth** — Session-based + bcrypt
-
----
-
-## Features
-
-- Multi-role login (Admin / Teacher / Student / Parent / Accountant)
-- Student & Teacher management
-- Attendance — manual, face recognition, fingerprint (WebAuthn)
-- Marks entry + auto grade computation
-- Printable report cards
-- Academic risk indicator (flags struggling students early)
-- Auto timetable generator with conflict detection
-- Fee management + dues tracking
-- Homework / Assignment tracker
-- Notice board + parent shareable links (no login needed)
-- Leave management for students and teachers
-- Absence alert engine
+### Why we're building this
+Almost everyone builds a basic CRUD student list that just inserts rows into a table. We wanted to build something that solves real everyday friction in schools:
+1. **At-Risk Student Detection**: Alerts teachers when a student’s attendance and test scores drop below a threshold *before* finals.
+2. **Conflict-Free Timetable Generator**: Simple constraint algorithm in Go to schedule periods without teacher double-booking.
+3. **Smart Attendance**: Standard manual checkbox attendance + browser webcam detection & fingerprint verification.
+4. **1-Click Printable Report Cards**: Browser-rendered clean layout ready to print or save as PDF.
+5. **No-Login Parent Portal**: Shareable class/student link so parents can see attendance & notices without needing an account.
 
 ---
 
-## Run locally
-
-```bash
-# clone the repo
-git clone <repo-url>
-cd school-monitor
-
-# install dependencies
-go mod tidy
-
-# run
-go run main.go
-
-# open browser
-# http://localhost:8080
-```
-
-Default credentials (seeded on first run):
-```
-admin   / admin123
-teacher / teach123
-student / stud123
-```
+### Tech Stack (Simple, Robust & Fast)
+- **Backend:** Go (`net/http` + `gorilla/mux`) — clean, modular, zero runtime overhead.
+- **Database:** SQLite (`modernc.org/sqlite` or `mattn/go-sqlite3`) — zero database installation or config, runs out of a single file.
+- **Frontend:** Server-Side Go HTML Templates + Tailwind CSS (via CDN) + Vanilla JS. (No npm build step, no webpack issues during demo).
+- **Attendance:** Browser MediaDevices API (camera) & WebAuthn (fingerprint).
 
 ---
 
-## Project structure
+### How to Run
 
-```
-school-monitor/
-├── main.go
-├── db/           — database connection + migrations
-├── handlers/     — HTTP route handlers
-├── services/     — business logic
-├── models/       — data structs
-├── middleware/   — auth, logging
-├── templates/    — HTML templates
-└── static/       — CSS, JS, images
-```
+1. Clone or open the project directory:
+   ```bash
+   cd /home/bintu/Vs_code/Project_250
+   ```
 
-See `PROJECT_CONTEXT.md` for the full detailed breakdown.
+2. Initialize and download dependencies:
+   ```bash
+   go mod tidy
+   ```
+
+3. Run the application:
+   ```bash
+   go run main.go
+   ```
+
+4. Open your browser:
+   ```
+   http://localhost:8080
+   ```
 
 ---
 
-## Notes to self
+### Demo Logins (Auto-seeded)
+- **Admin**: `admin` / `admin123`
+- **Teacher**: `teacher` / `teach123`
+- **Student**: `student` / `stud123`
 
-- Don't use Bootstrap — use Tailwind
-- Keep business logic in services/, not handlers/
-- face-api.js model weights go in static/models/
-- Report cards use browser print CSS — no PDF library needed
+---
 
+### Quick Folder Map
+- `main.go` — Server entry point & routing
+- `db/` — Database migrations & connection
+- `handlers/` — HTTP controller functions
+- `services/` — Core business logic (Risk Scorer, Timetable Algorithm)
+- `templates/` — HTML views (Tailwind CSS styled)
+- `static/` — CSS, JavaScript, and assets
+
+*(For detailed architectural explanations and defense Q&A for viva, see `PROJECT_CONTEXT.md`)*.
