@@ -1,6 +1,6 @@
 # Web-project-250
 
-> School Monitor & Management System  
+> School Monitor & Management System
 > Web Technology Project — Built with Go, SQLite, and Tailwind CSS.
 
 ---

@@ -1,0 +1,1 @@
+// WebAuthn biometric authentication placeholder.

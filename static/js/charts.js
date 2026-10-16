@@ -1,0 +1,1 @@
+// Attendance chart initialization placeholder.
