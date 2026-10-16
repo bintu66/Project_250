@@ -1,4 +1,4 @@
-# SchoolOS 🏫
+# Project 250
 
 > A school management system built with Go — Web Technology project
 
@@ -89,8 +89,4 @@ See `PROJECT_CONTEXT.md` for the full detailed breakdown.
 - Keep business logic in services/, not handlers/
 - face-api.js model weights go in static/models/
 - Report cards use browser print CSS — no PDF library needed
-- Run migrations automatically on startup via `db.RunMigrations()`
 
----
-
-*Web Technology Project — Fall 2024*
