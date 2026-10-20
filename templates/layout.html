@@ -1,1 +1,118 @@
-<!-- Shared page layout placeholder. -->
+{{define "layout"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{.PageTitle}} - SchoolOS</title>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: { 500: '#6366f1', 600: '#4f46e5' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; color: black !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 flex h-screen overflow-hidden">
+
+  <!-- Left Sidebar (Fixed 250px) -->
+  <aside class="w-64 bg-slate-950 border-r border-slate-800 flex flex-col justify-between shrink-0 no-print">
+    <div>
+      <!-- School Logo / Brand Header -->
+      <div class="h-16 flex items-center px-6 border-b border-slate-800 gap-3">
+        <div class="w-9 h-9 rounded-xl bg-brand-500 flex items-center justify-center font-bold text-white shadow-lg shadow-brand-500/30 text-lg">
+          🏫
+        </div>
+        <div>
+          <span class="font-bold text-base tracking-tight text-white block">SchoolOS</span>
+          <span class="text-xs text-slate-400 block -mt-1 font-medium">Campus Monitor</span>
+        </div>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="p-4 space-y-1 text-sm font-medium">
+        <a href="/" class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-900 transition">
+          <span>📊</span> Dashboard
+        </a>
+        <a href="/students" class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-900 transition">
+          <span>👥</span> Students
+        </a>
+        <a href="/teachers" class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-900 transition">
+          <span>👨‍🏫</span> Faculty & Staff
+        </a>
+        <a href="/attendance" class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-900 transition">
+          <span>✅</span> Attendance
+        </a>
+        <a href="/marks" class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-900 transition">
+          <span>📝</span> Marks & Exams
+        </a>
+        <a href="/timetable" class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-900 transition">
+          <span>📅</span> Timetable Routine
+        </a>
+        <a href="/fees" class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-900 transition">
+          <span>💰</span> Fee Ledger
+        </a>
+        <a href="/notices" class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-900 transition">
+          <span>📢</span> Notice Board
+        </a>
+      </nav>
+    </div>
+
+    <!-- User Profile & Logout -->
+    <div class="p-4 border-t border-slate-800/80 bg-slate-950/40">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5 overflow-hidden">
+          <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center font-bold text-xs text-brand-500 uppercase border border-slate-700">
+            {{if .User.Username}}{{.User.Username}}{{else}}U{{end}}
+          </div>
+          <div class="truncate">
+            <p class="text-xs font-semibold text-white truncate">{{.User.Username}}</p>
+            <p class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">{{.User.Role}}</p>
+          </div>
+        </div>
+        <a href="/logout" title="Sign out" class="text-slate-400 hover:text-red-400 transition p-1.5 rounded-lg hover:bg-slate-900">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Area: Header + Main View -->
+  <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+    <!-- Top Header -->
+    <header class="h-16 border-b border-slate-800 bg-slate-900/60 backdrop-blur px-8 flex items-center justify-between shrink-0 no-print">
+      <h1 class="text-lg font-semibold text-white tracking-tight">{{.PageTitle}}</h1>
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700/60 font-medium">
+          Semester: Fall 2026
+        </span>
+      </div>
+    </header>
+
+    <!-- Scrollable Content View -->
+    <main class="flex-1 overflow-y-auto p-8">
+      {{template "content" .}}
+    </main>
+  </div>
+
+</body>
+</html>
+{{end}}

@@ -1,1 +1,100 @@
-<!-- Students page placeholder. -->
+{{define "content"}}
+<div class="space-y-6">
+
+  <!-- Header with Add Student Trigger -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h2 class="text-xl font-bold text-white tracking-tight">Student Directory</h2>
+      <p class="text-xs text-slate-400 mt-0.5">Manage enrolled student profiles, sections, and records.</p>
+    </div>
+  </div>
+
+  <!-- Add Student Form Card -->
+  <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6 shadow-sm">
+    <h3 class="text-sm font-semibold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
+      <span class="text-brand-500">➕</span> Quick Enroll Student
+    </h3>
+    <form method="POST" action="/students/create" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Roll Number *</label>
+        <input type="text" name="roll_no" required placeholder="e.g. 101"
+          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-brand-500">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Full Name *</label>
+        <input type="text" name="name" required placeholder="e.g. Sarah Connor"
+          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-brand-500">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Class / Grade *</label>
+        <input type="text" name="class" required placeholder="e.g. 10"
+          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-brand-500">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Section</label>
+        <input type="text" name="section" placeholder="e.g. A" value="A"
+          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-brand-500">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Parent Phone</label>
+        <div class="flex gap-2">
+          <input type="text" name="parent_phone" placeholder="e.g. 01700..."
+            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-brand-500">
+          <button type="submit"
+            class="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shrink-0 shadow-md transition">
+            Save
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Students Data Table -->
+  <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-900/80 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+          <tr>
+            <th class="py-3.5 px-4">Roll</th>
+            <th class="py-3.5 px-4">Student Name</th>
+            <th class="py-3.5 px-4">Class</th>
+            <th class="py-3.5 px-4">Section</th>
+            <th class="py-3.5 px-4">Parent Contact</th>
+            <th class="py-3.5 px-4 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/60 text-slate-300">
+          {{if .Students}}
+            {{range .Students}}
+            <tr class="hover:bg-slate-900/40 transition">
+              <td class="py-3 px-4 font-mono font-medium text-brand-400">{{.RollNo}}</td>
+              <td class="py-3 px-4 font-semibold text-white">{{.Name}}</td>
+              <td class="py-3 px-4">Grade {{.Class}}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-medium border border-slate-700">Sec {{.Section}}</span>
+              </td>
+              <td class="py-3 px-4 text-slate-400">{{if .ParentPhone}}{{.ParentPhone}}{{else}}—{{end}}</td>
+              <td class="py-3 px-4 text-right">
+                <form method="POST" action="/students/delete" class="inline" onsubmit="return confirm('Delete student {{.Name}}?');">
+                  <input type="hidden" name="id" value="{{.ID}}">
+                  <button type="submit" class="text-red-400 hover:text-red-300 font-medium transition text-[11px] px-2 py-1 rounded hover:bg-red-500/10">
+                    Delete
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {{end}}
+          {{else}}
+            <tr>
+              <td colspan="6" class="py-8 text-center text-slate-500">
+                No students enrolled yet. Add your first student using the form above.
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{{end}}
