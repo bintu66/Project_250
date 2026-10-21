@@ -5,6 +5,7 @@ import (
 	"log"
 
 	_ "github.com/mattn/go-sqlite3" // SQLite driver
+	"golang.org/x/crypto/bcrypt"
 )
 
 // DB is the global database connection. Opened once at startup, used everywhere.
@@ -123,7 +124,6 @@ func RunMigrations() {
 }
 
 // SeedAdmin inserts a default admin account if no users exist yet.
-// Password "admin123" is pre-hashed with bcrypt.
 func SeedAdmin() {
 	var count int
 	DB.QueryRow("SELECT COUNT(*) FROM users").Scan(&count)
@@ -131,12 +131,15 @@ func SeedAdmin() {
 		return // already have users, skip
 	}
 
-	// bcrypt hash of "admin123" — generated once, pasted here so we don't
-	// need to import bcrypt in the db package.
-	hash := "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
-	_, err := DB.Exec(
+	hash, err := bcrypt.GenerateFromPassword([]byte("admin123"), bcrypt.DefaultCost)
+	if err != nil {
+		log.Println("Seed admin password hash failed:", err)
+		return
+	}
+
+	_, err = DB.Exec(
 		"INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
-		"admin", hash, "admin",
+		"admin", string(hash), "admin",
 	)
 	if err != nil {
 		log.Println("Seed admin failed:", err)

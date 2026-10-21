@@ -59,6 +59,11 @@ func GetUser(r *http.Request) UserInfo {
 	return u
 }
 
+// WithTestUser returns a new context with the given user info (useful for tests).
+func WithTestUser(ctx context.Context, u UserInfo) context.Context {
+	return context.WithValue(ctx, userKey, u)
+}
+
 // RoleRequired returns middleware that only allows specific roles through.
 // Example: RoleRequired("admin", "teacher") blocks students and parents.
 func RoleRequired(roles ...string) func(http.Handler) http.Handler {

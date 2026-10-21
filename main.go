@@ -44,6 +44,15 @@ func main() {
 	auth.HandleFunc("/teachers", handlers.TeachersPage).Methods("GET")
 	auth.HandleFunc("/teachers/create", handlers.TeacherCreate).Methods("POST")
 
+	// Attendance Operations
+	auth.HandleFunc("/attendance", handlers.AttendancePage).Methods("GET")
+	auth.HandleFunc("/attendance/save", handlers.AttendanceSave).Methods("POST")
+
+	// Examination & Marks
+	auth.HandleFunc("/marks", handlers.MarksPage).Methods("GET")
+	auth.HandleFunc("/marks/save", handlers.MarksSave).Methods("POST")
+	auth.HandleFunc("/report-card", handlers.ReportCardPage).Methods("GET")
+
 	// 3. Start Web Server
 	port := ":8080"
 	log.Printf("🚀 SchoolOS server running at http://localhost%s\n", port)

@@ -1,1 +1,134 @@
-<!-- Printable report card placeholder. -->
+{{define "content"}}
+<div class="max-w-4xl mx-auto space-y-6">
+
+  <!-- Action Bar (Hidden when printing) -->
+  <div class="flex items-center justify-between no-print">
+    <a href="/marks" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 transition">
+      &larr; Back to Marks Entry
+    </a>
+    <button onclick="window.print()" class="px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shadow-lg shadow-brand-500/20 flex items-center gap-2 transition">
+      <span>🖨️</span> Print / Save as PDF
+    </button>
+  </div>
+
+  <!-- The Printable Report Card Document -->
+  <div class="bg-white text-slate-900 rounded-3xl p-8 sm:p-12 shadow-2xl border border-slate-200 printable-card">
+
+    <!-- Card Header -->
+    <div class="text-center pb-8 border-b-2 border-slate-900/10">
+      <div class="w-14 h-14 bg-indigo-600 text-white rounded-2xl flex items-center justify-center text-3xl mx-auto mb-3 shadow-md">
+        🏫
+      </div>
+      <h1 class="text-2xl font-black tracking-tight text-slate-900 uppercase">SchoolOS Model Academy</h1>
+      <p class="text-xs font-medium text-slate-500 uppercase tracking-widest mt-1">Official Academic Progress Transcript</p>
+      <div class="inline-block mt-3 px-3 py-1 bg-slate-100 rounded-full text-xs font-semibold text-slate-700">
+        Academic Term: 2026-2027 &bull; <span class="capitalize">{{.Card.ExamType}}</span> Assessment
+      </div>
+    </div>
+
+    <!-- Student Bio Grid -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 py-6 text-xs border-b border-slate-100 bg-slate-50/60 -mx-8 sm:-mx-12 px-8 sm:px-12">
+      <div>
+        <span class="block text-slate-400 font-semibold uppercase text-[10px]">Student Name</span>
+        <span class="font-bold text-slate-900 text-sm mt-0.5 block">{{.Card.StudentName}}</span>
+      </div>
+      <div>
+        <span class="block text-slate-400 font-semibold uppercase text-[10px]">Roll Number</span>
+        <span class="font-bold text-slate-900 text-sm font-mono mt-0.5 block">{{.Card.RollNo}}</span>
+      </div>
+      <div>
+        <span class="block text-slate-400 font-semibold uppercase text-[10px]">Class & Section</span>
+        <span class="font-bold text-slate-900 text-sm mt-0.5 block">Grade {{.Card.Class}} - {{.Card.Section}}</span>
+      </div>
+      <div>
+        <span class="block text-slate-400 font-semibold uppercase text-[10px]">Attendance Record</span>
+        <span class="font-bold text-indigo-600 text-sm mt-0.5 block">{{printf "%.1f" .Card.AttendanceRate}}%</span>
+      </div>
+    </div>
+
+    <!-- Marks Breakdown Table -->
+    <div class="my-6">
+      <h3 class="text-xs font-bold uppercase text-slate-400 tracking-wider mb-3">Subject Evaluation</h3>
+      <table class="w-full text-left text-xs border border-slate-200 rounded-xl overflow-hidden">
+        <thead class="bg-slate-100/80 text-slate-700 uppercase font-bold text-[11px] border-b border-slate-200">
+          <tr>
+            <th class="py-3 px-4">Subject</th>
+            <th class="py-3 px-4 text-center">Marks Obtained</th>
+            <th class="py-3 px-4 text-center">Maximum Marks</th>
+            <th class="py-3 px-4 text-center">Letter Grade</th>
+            <th class="py-3 px-4 text-center">Grade Point (GPA)</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+          {{if .Card.Records}}
+            {{range .Card.Records}}
+            <tr>
+              <td class="py-3 px-4 font-semibold text-slate-900">{{.Subject}}</td>
+              <td class="py-3 px-4 text-center font-bold font-mono">{{.Score}}</td>
+              <td class="py-3 px-4 text-center text-slate-500 font-mono">{{.MaxScore}}</td>
+              <td class="py-3 px-4 text-center font-bold
+                {{if or (eq .Grade "A+") (eq .Grade "A")}}text-emerald-600
+                {{else if eq .Grade "B"}}text-blue-600
+                {{else if eq .Grade "C"}}text-amber-600
+                {{else if eq .Grade "D"}}text-orange-600
+                {{else}}text-red-600{{end}}">
+                {{.Grade}}
+              </td>
+              <td class="py-3 px-4 text-center font-mono font-bold text-slate-800">{{.GPA}}</td>
+            </tr>
+            {{end}}
+          {{else}}
+            <tr>
+              <td colspan="5" class="py-6 text-center text-slate-400 italic">
+                No marks recorded yet for this student.
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Summary Performance Metrics -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 bg-indigo-50/60 rounded-2xl border border-indigo-100 text-center text-xs">
+      <div>
+        <span class="text-slate-500 font-semibold block text-[10px] uppercase">Aggregate Score</span>
+        <span class="text-xl font-black text-slate-900 font-mono mt-1 block">
+          {{.Card.TotalScore}} / {{.Card.TotalMaxScore}}
+        </span>
+      </div>
+      <div>
+        <span class="text-slate-500 font-semibold block text-[10px] uppercase">Percentage</span>
+        <span class="text-xl font-black text-indigo-600 font-mono mt-1 block">
+          {{.Card.OverallPercent}}%
+        </span>
+      </div>
+      <div>
+        <span class="text-slate-500 font-semibold block text-[10px] uppercase">Overall GPA</span>
+        <span class="text-xl font-black text-slate-900 font-mono mt-1 block">
+          {{.Card.OverallGPA}} / 4.0
+        </span>
+      </div>
+      <div>
+        <span class="text-slate-500 font-semibold block text-[10px] uppercase">Final Result</span>
+        <span class="text-xl font-black uppercase mt-1 block {{if eq .Card.OverallStatus "Pass"}}text-emerald-600{{else}}text-red-600{{end}}">
+          {{.Card.OverallStatus}} ({{.Card.OverallGrade}})
+        </span>
+      </div>
+    </div>
+
+    <!-- Signature Footer -->
+    <div class="mt-16 pt-8 border-t border-slate-200 flex justify-between items-end text-xs text-slate-500">
+      <div class="text-center w-40">
+        <div class="h-8 border-b border-slate-300"></div>
+        <span class="block mt-1 font-semibold text-slate-700">Class Teacher</span>
+      </div>
+      <div class="text-center w-40">
+        <div class="h-8 border-b border-slate-300"></div>
+        <span class="block mt-1 font-semibold text-slate-700">Principal</span>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+{{end}}
