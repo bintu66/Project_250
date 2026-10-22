@@ -113,6 +113,30 @@ func RunMigrations() {
 			share_token TEXT UNIQUE,
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		)`,
+
+		// 9. Homework & Assignments
+		`CREATE TABLE IF NOT EXISTS assignments (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			title TEXT NOT NULL,
+			description TEXT NOT NULL,
+			class TEXT NOT NULL,
+			subject TEXT NOT NULL,
+			due_date DATE NOT NULL,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		)`,
+
+		// 10. Assignment Submissions & Grading
+		`CREATE TABLE IF NOT EXISTS assignment_submissions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			assignment_id INTEGER REFERENCES assignments(id) ON DELETE CASCADE,
+			student_id INTEGER REFERENCES students(id) ON DELETE CASCADE,
+			submission_text TEXT,
+			status TEXT DEFAULT 'pending' CHECK(status IN ('pending','submitted','graded')),
+			grade TEXT,
+			feedback TEXT,
+			submitted_at DATETIME,
+			UNIQUE(assignment_id, student_id)
+		)`,
 	}
 
 	for _, q := range tables {

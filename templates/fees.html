@@ -1,1 +1,161 @@
-<!-- Fees page placeholder. -->
+{{define "content"}}
+<div class="space-y-6">
+
+  <!-- Header -->
+  <div>
+    <h2 class="text-xl font-bold text-white tracking-tight">Fee Ledger &amp; Dues Tracker</h2>
+    <p class="text-xs text-slate-400 mt-0.5">Manage tuition invoicing, payment collections, and overdue accounts.</p>
+  </div>
+
+  <!-- Summary KPI Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="p-5 rounded-2xl bg-slate-950 border border-slate-800 shadow-sm">
+      <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Total Billed</span>
+      <span class="text-2xl font-black text-white mt-1 block font-mono">${{.TotalBilled}}</span>
+      <span class="text-[11px] text-slate-500 mt-0.5 block">Total invoiced fees</span>
+    </div>
+    <div class="p-5 rounded-2xl bg-slate-950 border border-emerald-500/20 bg-emerald-500/5 shadow-sm">
+      <span class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider block">Total Collected</span>
+      <span class="text-2xl font-black text-emerald-400 mt-1 block font-mono">${{.TotalCollected}}</span>
+      <span class="text-[11px] text-emerald-500/70 mt-0.5 block">Cleared in cash/bank</span>
+    </div>
+    <div class="p-5 rounded-2xl bg-slate-950 border border-red-500/20 bg-red-500/5 shadow-sm">
+      <span class="text-[11px] font-semibold text-red-400 uppercase tracking-wider block">Outstanding Dues</span>
+      <span class="text-2xl font-black text-red-400 mt-1 block font-mono">${{.TotalDues}}</span>
+      <span class="text-[11px] text-red-400/70 mt-0.5 block">Pending payment</span>
+    </div>
+  </div>
+
+  <!-- Create New Invoice Form -->
+  <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6 shadow-sm">
+    <h3 class="text-sm font-semibold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
+      <span class="text-brand-500">💳</span> Create Fee Invoice
+    </h3>
+    <form method="POST" action="/fees/create" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Student *</label>
+        <select name="student_id" required
+          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+          {{range .Students}}
+            <option value="{{.ID}}">{{.Name}} (Roll: {{.RollNo}}, Gr {{.Class}})</option>
+          {{end}}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Fee Description *</label>
+        <input type="text" name="title" required placeholder="e.g. Term 1 Tuition"
+          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500">
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Amount ($) *</label>
+        <input type="number" step="0.01" min="1" name="amount" required placeholder="e.g. 500"
+          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs placeholder-slate-600 font-mono focus:outline-none focus:border-brand-500">
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Due Date</label>
+        <input type="date" name="due_date" value="{{.DefaultDueDate}}"
+          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+      </div>
+
+      <div class="flex items-end">
+        <button type="submit"
+          class="w-full py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shadow-md transition">
+          Issue Invoice
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Filter & Ledger Table -->
+  <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+    <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <span class="text-xs font-semibold text-slate-300">Fee Accounts Ledger</span>
+      
+      <!-- Status Filters -->
+      <div class="flex items-center gap-1.5 text-xs font-medium">
+        <a href="/fees" class="px-2.5 py-1 rounded-lg {{if or (eq .StatusFilter "") (eq .StatusFilter "all")}}bg-slate-800 text-white{{else}}text-slate-400 hover:text-white{{end}}">All</a>
+        <a href="/fees?status=pending" class="px-2.5 py-1 rounded-lg {{if eq .StatusFilter "pending"}}bg-amber-500/20 text-amber-300{{else}}text-slate-400 hover:text-white{{end}}">Pending</a>
+        <a href="/fees?status=partial" class="px-2.5 py-1 rounded-lg {{if eq .StatusFilter "partial"}}bg-blue-500/20 text-blue-300{{else}}text-slate-400 hover:text-white{{end}}">Partial</a>
+        <a href="/fees?status=paid" class="px-2.5 py-1 rounded-lg {{if eq .StatusFilter "paid"}}bg-emerald-500/20 text-emerald-300{{else}}text-slate-400 hover:text-white{{end}}">Paid</a>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-900/80 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+          <tr>
+            <th class="py-3 px-4">Student</th>
+            <th class="py-3 px-4">Description</th>
+            <th class="py-3 px-4 text-right">Invoiced</th>
+            <th class="py-3 px-4 text-right">Paid</th>
+            <th class="py-3 px-4 text-right">Balance Due</th>
+            <th class="py-3 px-4">Due Date</th>
+            <th class="py-3 px-4 text-center">Status</th>
+            <th class="py-3 px-4 text-right">Record Payment</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/60 text-slate-300">
+          {{if .Fees}}
+            {{range .Fees}}
+            <tr class="hover:bg-slate-900/40 transition">
+              <td class="py-3 px-4">
+                <span class="font-semibold text-white block">{{.StudentName}}</span>
+                <span class="text-[11px] text-slate-400">Roll {{.RollNo}} &bull; Gr {{.Class}}</span>
+              </td>
+              <td class="py-3 px-4 text-slate-300">{{.Title}}</td>
+              <td class="py-3 px-4 text-right font-mono text-white">${{.Amount}}</td>
+              <td class="py-3 px-4 text-right font-mono text-emerald-400">${{.PaidAmount}}</td>
+              <td class="py-3 px-4 text-right font-mono font-bold {{if gt .DueAmount 0.0}}text-red-400{{else}}text-slate-400{{end}}">
+                ${{.DueAmount}}
+              </td>
+              <td class="py-3 px-4 font-mono text-[11px] text-slate-400">
+                {{.DueDate}}
+                {{if .IsOverdue}}
+                <span class="text-red-400 font-bold block text-[10px]">OVERDUE</span>
+                {{end}}
+              </td>
+              <td class="py-3 px-4 text-center">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider
+                  {{if eq .Status "paid"}}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
+                  {{else if eq .Status "partial"}}bg-blue-500/10 text-blue-400 border border-blue-500/20
+                  {{else}}bg-amber-500/10 text-amber-400 border border-amber-500/20{{end}}">
+                  {{.Status}}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-right">
+                {{if ne .Status "paid"}}
+                <form method="POST" action="/fees/pay" class="inline-flex items-center gap-1.5">
+                  <input type="hidden" name="fee_id" value="{{.ID}}">
+                  <input type="number" step="0.01" min="0.01" max="{{.DueAmount}}" name="pay_amount" placeholder="${{.DueAmount}}" required
+                    class="w-20 px-2 py-1 rounded bg-slate-900 border border-slate-800 text-white text-[11px] font-mono focus:outline-none focus:border-brand-500">
+                  <button type="submit" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-semibold transition">
+                    Pay
+                  </button>
+                </form>
+                {{else}}
+                <span class="text-[11px] text-emerald-400 font-medium">Cleared ✓</span>
+                {{end}}
+                <form method="POST" action="/fees/delete" class="inline ml-2" onsubmit="return confirm('Delete this fee invoice?');">
+                  <input type="hidden" name="id" value="{{.ID}}">
+                  <button type="submit" class="text-slate-500 hover:text-red-400 transition" title="Delete Invoice">✕</button>
+                </form>
+              </td>
+            </tr>
+            {{end}}
+          {{else}}
+            <tr>
+              <td colspan="8" class="py-8 text-center text-slate-500">
+                No fee records found. Issue a new invoice using the form above.
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{{end}}

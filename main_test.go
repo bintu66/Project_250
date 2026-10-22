@@ -10,8 +10,11 @@ import (
 	"school-monitor/db"
 	"school-monitor/handlers"
 	"school-monitor/middleware"
+	"school-monitor/services"
 	"strings"
 	"testing"
+
+	"github.com/gorilla/mux"
 )
 
 func TestMain(m *testing.M) {
@@ -209,3 +212,399 @@ func TestMarksAndReportCard(t *testing.T) {
 		t.Fatalf("expected grade A+ for score 88.5, got:\n%s", body)
 	}
 }
+
+func TestRiskScorerAndDashboard(t *testing.T) {
+	// 1. Verify formula output directly
+	scoreGood, statusGood := services.ComputeRiskScore(90.0, 80.0)
+	if statusGood != "Good" || scoreGood != 85.0 {
+		t.Fatalf("expected 85.0 Good, got %.1f %s", scoreGood, statusGood)
+	}
+
+	scoreCrit, statusCrit := services.ComputeRiskScore(40.0, 30.0)
+	if statusCrit != "Critical" || scoreCrit != 35.0 {
+		t.Fatalf("expected 35.0 Critical, got %.1f %s", scoreCrit, statusCrit)
+	}
+
+	// 2. Test Dashboard handler renders risk tables
+	dashReq := httptest.NewRequest("GET", "/", nil)
+	dashReq = dashReq.WithContext(
+		middleware.WithTestUser(dashReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	dashW := httptest.NewRecorder()
+	handlers.Dashboard(dashW, dashReq)
+
+	if dashW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from dashboard, got %d", dashW.Code)
+	}
+	body := dashW.Body.String()
+	if !strings.Contains(body, "Academic Risk Engine") {
+		t.Fatalf("expected dashboard to contain 'Academic Risk Engine'")
+	}
+	if !strings.Contains(body, "John Doe") {
+		t.Fatalf("expected student 'John Doe' in risk table")
+	}
+}
+
+func TestTimetableGeneratorAndGrid(t *testing.T) {
+	// 1. Generate timetable for Class 10
+	form := url.Values{}
+	form.Set("class", "10")
+
+	req := httptest.NewRequest("POST", "/timetable/generate", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	handlers.TimetableGenerate(w, req)
+
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect after timetable generation, got %d", w.Code)
+	}
+
+	// 2. Verify slots were created in database (5 days * 5 periods = 25 slots)
+	var count int
+	err := db.DB.QueryRow("SELECT COUNT(*) FROM timetable WHERE class = '10'").Scan(&count)
+	if err != nil || count != 25 {
+		t.Fatalf("expected 25 timetable slots, got %d (err: %v)", count, err)
+	}
+
+	// 3. View timetable page
+	pageReq := httptest.NewRequest("GET", "/timetable?class=10", nil)
+	pageReq = pageReq.WithContext(
+		middleware.WithTestUser(pageReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	pageW := httptest.NewRecorder()
+	handlers.TimetablePage(pageW, pageReq)
+
+	if pageW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from timetable page, got %d", pageW.Code)
+	}
+	body := pageW.Body.String()
+	if !strings.Contains(body, "Weekly Routine for") {
+		t.Fatalf("expected timetable grid title")
+	}
+	if !strings.Contains(body, "Physics") {
+		t.Fatalf("expected scheduled subject 'Physics' in timetable")
+	}
+
+	// 4. Test clearing timetable
+	clearForm := url.Values{}
+	clearForm.Set("class", "10")
+	clearReq := httptest.NewRequest("POST", "/timetable/clear", strings.NewReader(clearForm.Encode()))
+	clearReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	clearW := httptest.NewRecorder()
+	handlers.TimetableClear(clearW, clearReq)
+
+	if clearW.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect after clear, got %d", clearW.Code)
+	}
+	db.DB.QueryRow("SELECT COUNT(*) FROM timetable WHERE class = '10'").Scan(&count)
+	if count != 0 {
+		t.Fatalf("expected 0 slots after clear, got %d", count)
+	}
+}
+
+func TestFeeLedgerAndPayments(t *testing.T) {
+	var studentID int
+	if err := db.DB.QueryRow("SELECT id FROM students LIMIT 1").Scan(&studentID); err != nil {
+		t.Fatalf("no student found: %v", err)
+	}
+
+	// 1. Issue an invoice for $500
+	form := url.Values{}
+	form.Set("student_id", fmt.Sprintf("%d", studentID))
+	form.Set("title", "Term 1 Tuition Fee")
+	form.Set("amount", "500.00")
+	form.Set("due_date", "2026-11-30")
+
+	req := httptest.NewRequest("POST", "/fees/create", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	handlers.FeeCreate(w, req)
+
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect after fee creation, got %d", w.Code)
+	}
+
+	var feeID int
+	var status string
+	var amount, paidAmount float64
+	err := db.DB.QueryRow("SELECT id, status, amount, paid_amount FROM fees WHERE student_id = ? AND title = 'Term 1 Tuition Fee'", studentID).
+		Scan(&feeID, &status, &amount, &paidAmount)
+	if err != nil || status != "pending" || amount != 500.0 || paidAmount != 0.0 {
+		t.Fatalf("expected pending status and $500 amount, got status=%s, amount=%.2f, err=%v", status, amount, err)
+	}
+
+	// 2. Record partial payment of $200
+	payForm := url.Values{}
+	payForm.Set("fee_id", fmt.Sprintf("%d", feeID))
+	payForm.Set("pay_amount", "200.00")
+
+	payReq := httptest.NewRequest("POST", "/fees/pay", strings.NewReader(payForm.Encode()))
+	payReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	payW := httptest.NewRecorder()
+	handlers.FeeRecordPayment(payW, payReq)
+
+	_ = db.DB.QueryRow("SELECT status, paid_amount FROM fees WHERE id = ?", feeID).Scan(&status, &paidAmount)
+	if status != "partial" || paidAmount != 200.0 {
+		t.Fatalf("expected partial status and $200 paid, got status=%s, paid=%.2f", status, paidAmount)
+	}
+
+	// 3. Record remaining payment of $300 -> status should transition to 'paid'
+	payForm2 := url.Values{}
+	payForm2.Set("fee_id", fmt.Sprintf("%d", feeID))
+	payForm2.Set("pay_amount", "300.00")
+
+	payReq2 := httptest.NewRequest("POST", "/fees/pay", strings.NewReader(payForm2.Encode()))
+	payReq2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	payW2 := httptest.NewRecorder()
+	handlers.FeeRecordPayment(payW2, payReq2)
+
+	_ = db.DB.QueryRow("SELECT status, paid_amount FROM fees WHERE id = ?", feeID).Scan(&status, &paidAmount)
+	if status != "paid" || paidAmount != 500.0 {
+		t.Fatalf("expected paid status and $500 paid, got status=%s, paid=%.2f", status, paidAmount)
+	}
+
+	// 4. View Fees ledger page
+	pageReq := httptest.NewRequest("GET", "/fees", nil)
+	pageReq = pageReq.WithContext(
+		middleware.WithTestUser(pageReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	pageW := httptest.NewRecorder()
+	handlers.FeesPage(pageW, pageReq)
+
+	if pageW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from fees page, got %d", pageW.Code)
+	}
+	body := pageW.Body.String()
+	if !strings.Contains(body, "Fee Ledger & Dues Tracker") && !strings.Contains(body, "Fee Ledger") {
+		t.Fatalf("expected fee ledger header in HTML")
+	}
+	if !strings.Contains(body, "Term 1 Tuition Fee") {
+		t.Fatalf("expected fee invoice title in ledger")
+	}
+}
+
+func TestNoticesAndParentPortal(t *testing.T) {
+	// 1. Post a new announcement
+	form := url.Values{}
+	form.Set("title", "Midterm Examination Schedule & Guidelines")
+	form.Set("content", "Exams start on Monday 9:00 AM sharp. Parents are requested to ensure attendance.")
+	form.Set("class", "10")
+
+	req := httptest.NewRequest("POST", "/notices/create", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	handlers.NoticeCreate(w, req)
+
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect after notice create, got %d", w.Code)
+	}
+
+	// 2. Verify announcement in database & retrieve share token
+	var noticeID int
+	var shareToken string
+	err := db.DB.QueryRow(
+		"SELECT id, share_token FROM notices WHERE title = ?",
+		"Midterm Examination Schedule & Guidelines",
+	).Scan(&noticeID, &shareToken)
+	if err != nil {
+		t.Fatalf("failed to retrieve created notice: %v", err)
+	}
+	if !strings.HasPrefix(shareToken, "p-") {
+		t.Fatalf("expected share token to start with 'p-', got %s", shareToken)
+	}
+
+	// 3. Test Notice Board admin view
+	boardReq := httptest.NewRequest("GET", "/notices", nil)
+	boardReq = boardReq.WithContext(
+		middleware.WithTestUser(boardReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	boardW := httptest.NewRecorder()
+	handlers.NoticesPage(boardW, boardReq)
+
+	if boardW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from notice board page, got %d", boardW.Code)
+	}
+	boardBody := boardW.Body.String()
+	if !strings.Contains(boardBody, "Midterm Examination Schedule") {
+		t.Fatalf("expected notice title on notice board page")
+	}
+	if !strings.Contains(boardBody, shareToken) {
+		t.Fatalf("expected share token link on notice board page")
+	}
+
+	// 4. Test Public Parent Portal (unauthenticated access via token)
+	parentReq := httptest.NewRequest("GET", "/parent/"+shareToken, nil)
+	parentReq = mux.SetURLVars(parentReq, map[string]string{"token": shareToken})
+	parentW := httptest.NewRecorder()
+	handlers.ParentPortal(parentW, parentReq)
+
+	if parentW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from parent portal, got %d", parentW.Code)
+	}
+	parentBody := parentW.Body.String()
+	if !strings.Contains(parentBody, "Public Parent & Guardian Portal") && !strings.Contains(parentBody, "Parent &amp; Guardian Portal") {
+		t.Fatalf("expected parent portal branding in HTML")
+	}
+	if !strings.Contains(parentBody, "Midterm Examination Schedule") {
+		t.Fatalf("expected announcement title in parent portal")
+	}
+	if !strings.Contains(parentBody, "Exams start on Monday 9:00 AM sharp") {
+		t.Fatalf("expected announcement content in parent portal")
+	}
+
+	// 5. Delete announcement
+	delForm := url.Values{}
+	delForm.Set("id", fmt.Sprintf("%d", noticeID))
+	delReq := httptest.NewRequest("POST", "/notices/delete", strings.NewReader(delForm.Encode()))
+	delReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	delW := httptest.NewRecorder()
+	handlers.NoticeDelete(delW, delReq)
+
+	var count int
+	_ = db.DB.QueryRow("SELECT COUNT(*) FROM notices WHERE id = ?", noticeID).Scan(&count)
+	if count != 0 {
+		t.Fatalf("expected notice to be deleted, but still exists")
+	}
+}
+
+func TestHomeworkAndAssignmentsWorkflow(t *testing.T) {
+	// 1. Ensure a student in Class 10 exists
+	var studentID int
+	err := db.DB.QueryRow("SELECT id FROM students WHERE class = '10' LIMIT 1").Scan(&studentID)
+	if err != nil {
+		res, _ := db.DB.Exec(
+			"INSERT INTO students (roll_no, name, class, section) VALUES ('10-HW1', 'Homework Tester', '10', 'A')",
+		)
+		sID, _ := res.LastInsertId()
+		studentID = int(sID)
+	}
+
+	// 2. Teacher assigns homework for Class 10
+	form := url.Values{}
+	form.Set("title", "Chapter 4 Physics Problems")
+	form.Set("description", "Solve numerical exercises 1 to 10 on page 84")
+	form.Set("class", "10")
+	form.Set("subject", "Physics")
+	form.Set("due_date", "2026-12-31")
+
+	createReq := httptest.NewRequest("POST", "/homework/create", strings.NewReader(form.Encode()))
+	createReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	createW := httptest.NewRecorder()
+	handlers.HomeworkCreate(createW, createReq)
+
+	if createW.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect after homework create, got %d", createW.Code)
+	}
+
+	// 3. Verify assignment exists in DB
+	var assignmentID int
+	err = db.DB.QueryRow(
+		"SELECT id FROM assignments WHERE title = ?",
+		"Chapter 4 Physics Problems",
+	).Scan(&assignmentID)
+	if err != nil {
+		t.Fatalf("failed to query created assignment: %v", err)
+	}
+
+	// 4. View homework directory page
+	hwPageReq := httptest.NewRequest("GET", "/homework?class=10", nil)
+	hwPageReq = hwPageReq.WithContext(
+		middleware.WithTestUser(hwPageReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	hwPageW := httptest.NewRecorder()
+	handlers.HomeworkPage(hwPageW, hwPageReq)
+
+	if hwPageW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from homework overview, got %d", hwPageW.Code)
+	}
+	hwBody := hwPageW.Body.String()
+	if !strings.Contains(hwBody, "Chapter 4 Physics Problems") {
+		t.Fatalf("expected assignment title on overview page")
+	}
+
+	// 5. Student submits homework
+	subForm := url.Values{}
+	subForm.Set("assignment_id", fmt.Sprintf("%d", assignmentID))
+	subForm.Set("student_id", fmt.Sprintf("%d", studentID))
+	subForm.Set("submission_text", "Completed all 10 problems with work shown: https://schoolos.org/submissions/physics-ch4.pdf")
+
+	subReq := httptest.NewRequest("POST", "/homework/submit", strings.NewReader(subForm.Encode()))
+	subReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	subW := httptest.NewRecorder()
+	handlers.HomeworkSubmit(subW, subReq)
+
+	if subW.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect after submit, got %d", subW.Code)
+	}
+
+	// Verify submission status in DB is 'submitted'
+	var subStatus string
+	err = db.DB.QueryRow(
+		"SELECT status FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?",
+		assignmentID, studentID,
+	).Scan(&subStatus)
+	if err != nil || subStatus != "submitted" {
+		t.Fatalf("expected 'submitted' status in DB, got status=%s, err=%v", subStatus, err)
+	}
+
+	// 6. Teacher evaluates and grades submission
+	gradeForm := url.Values{}
+	gradeForm.Set("assignment_id", fmt.Sprintf("%d", assignmentID))
+	gradeForm.Set("student_id", fmt.Sprintf("%d", studentID))
+	gradeForm.Set("grade", "A+")
+	gradeForm.Set("feedback", "Outstanding step-by-step derivations!")
+
+	gradeReq := httptest.NewRequest("POST", "/homework/grade", strings.NewReader(gradeForm.Encode()))
+	gradeReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	gradeW := httptest.NewRecorder()
+	handlers.HomeworkGrade(gradeW, gradeReq)
+
+	if gradeW.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect after grading, got %d", gradeW.Code)
+	}
+
+	// Verify submission status in DB is 'graded'
+	var gradeValue, feedbackValue string
+	err = db.DB.QueryRow(
+		"SELECT status, grade, feedback FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?",
+		assignmentID, studentID,
+	).Scan(&subStatus, &gradeValue, &feedbackValue)
+	if err != nil || subStatus != "graded" || gradeValue != "A+" {
+		t.Fatalf("expected 'graded' status and 'A+' grade, got status=%s, grade=%s, err=%v", subStatus, gradeValue, err)
+	}
+
+	// 7. View homework detail review page
+	detailReq := httptest.NewRequest("GET", fmt.Sprintf("/homework/detail?id=%d", assignmentID), nil)
+	detailReq = detailReq.WithContext(
+		middleware.WithTestUser(detailReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	detailW := httptest.NewRecorder()
+	handlers.HomeworkDetail(detailW, detailReq)
+
+	if detailW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from homework detail page, got %d", detailW.Code)
+	}
+	detailBody := html.UnescapeString(detailW.Body.String())
+	if !strings.Contains(detailBody, "Outstanding step-by-step derivations!") {
+		t.Fatalf("expected teacher feedback in detail body")
+	}
+	if !strings.Contains(detailBody, "A+") {
+		t.Fatalf("expected 'A+' grade in detail body")
+	}
+
+	// 8. Delete assignment and verify cascade
+	delForm := url.Values{}
+	delForm.Set("id", fmt.Sprintf("%d", assignmentID))
+	delReq := httptest.NewRequest("POST", "/homework/delete", strings.NewReader(delForm.Encode()))
+	delReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	delW := httptest.NewRecorder()
+	handlers.HomeworkDelete(delW, delReq)
+
+	var remainingCount int
+	_ = db.DB.QueryRow("SELECT COUNT(*) FROM assignments WHERE id = ?", assignmentID).Scan(&remainingCount)
+	if remainingCount != 0 {
+		t.Fatalf("expected assignment to be deleted")
+	}
+}
+
+

@@ -1,1 +1,105 @@
-<!-- Parent portal page placeholder. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{.Notice.Title}} - SchoolOS Parent Portal</title>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: { 500: '#6366f1', 600: '#4f46e5' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; color: black !important; }
+      .print-border { border: 1px solid #e2e8f0 !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between p-4 sm:p-8">
+
+  <!-- Header Banner -->
+  <div class="max-w-2xl mx-auto w-full mb-6">
+    <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-500 flex items-center justify-center font-bold text-white shadow-lg shadow-brand-500/30 text-xl">
+          🏫
+        </div>
+        <div>
+          <h1 class="font-bold text-lg text-white tracking-tight">SchoolOS</h1>
+          <p class="text-xs text-slate-400 font-medium">Public Parent &amp; Guardian Portal</p>
+        </div>
+      </div>
+      <div class="no-print">
+        <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 flex items-center gap-1.5 transition">
+          <span>🖨️</span> Print / Save PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Notice Content Card -->
+  <main class="max-w-2xl mx-auto w-full bg-slate-950 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl print-border">
+    <div class="space-y-6">
+
+      <!-- Metadata / Badges -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+        <div class="flex items-center gap-2">
+          <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider
+            {{if eq .Notice.Class "All"}}bg-indigo-500/10 text-indigo-400 border border-indigo-500/20{{else}}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20{{end}}">
+            {{if eq .Notice.Class "All"}}Campus-Wide Announcement{{else}}Target: Grade {{.Notice.Class}}{{end}}
+          </span>
+          <span class="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full font-medium">
+            ✓ Verified Circular
+          </span>
+        </div>
+        <span class="text-xs text-slate-400 font-mono">Issued: {{.Notice.CreatedAt}}</span>
+      </div>
+
+      <!-- Title -->
+      <div>
+        <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug">{{.Notice.Title}}</h2>
+      </div>
+
+      <!-- Notice Body -->
+      <div class="bg-slate-900/60 rounded-xl p-5 border border-slate-800/80 text-slate-200 text-sm leading-relaxed whitespace-pre-line font-normal">
+{{.Notice.Content}}
+      </div>
+
+      <!-- Official Administrative Footer Stamp -->
+      <div class="pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-400">
+        <div>
+          <p class="font-semibold text-slate-300">Office of Academic Affairs</p>
+          <p class="text-[11px] text-slate-500">SchoolOS Campus Administration Network</p>
+        </div>
+        <div class="font-mono text-[11px] text-slate-500">
+          Ref ID: <span class="text-slate-400">{{.Notice.ShareToken}}</span>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Help & Contact Footer -->
+  <footer class="max-w-2xl mx-auto w-full mt-8 text-center text-xs text-slate-500 no-print">
+    <p>Have questions regarding this circular? Reach our administrative office at <span class="text-indigo-400 font-medium">admin@schoolos.edu</span></p>
+    <p class="mt-1 text-[11px] text-slate-600">SchoolOS Academic Portal • No student login credentials required for authorized share links</p>
+  </footer>
+
+</body>
+</html>
