@@ -6,7 +6,7 @@ import (
 	"sort"
 )
 
-// StudentRiskProfile represents a student's calculated academic health.
+// StudentRiskProfile contains the calculated indicators for one student.
 type StudentRiskProfile struct {
 	StudentID      int
 	RollNo         string
@@ -31,13 +31,7 @@ type AbsenceAlert struct {
 	AbsentStreak int
 }
 
-// ComputeRiskScore applies the mathematical weighting:
-// Health Score = (AttendanceRate * 0.50) + (AverageScore * 0.50)
-//
-// Status Thresholds:
-// >= 75.0% : "Good"     (🟢 Student is thriving)
-// 50.0-74.9%: "Warning" (🟡 Needs academic advisory/monitoring)
-// < 50.0%  : "Critical" (🔴 High risk of failing or dropout)
+// ComputeRiskScore combines attendance and exam results.
 func ComputeRiskScore(attendanceRate, avgScore float64) (float64, string) {
 	score := math.Round(((attendanceRate*0.50)+(avgScore*0.50))*10) / 10
 
@@ -51,9 +45,8 @@ func ComputeRiskScore(attendanceRate, avgScore float64) (float64, string) {
 	}
 }
 
-// EvaluateAllStudents analyzes all enrolled students and returns their risk profiles.
+// EvaluateAllStudents calculates indicators for all enrolled students.
 func EvaluateAllStudents(db *sql.DB) ([]StudentRiskProfile, error) {
-	// 1. Fetch all students
 	rows, err := db.Query("SELECT id, roll_no, name, class, section, COALESCE(parent_phone, '') FROM students ORDER BY class, roll_no")
 	if err != nil {
 		return nil, err
@@ -68,8 +61,6 @@ func EvaluateAllStudents(db *sql.DB) ([]StudentRiskProfile, error) {
 		}
 	}
 
-	// 2. Compute attendance rate for each student
-	// Attendance Rate = (Total Present / Total Marked Days) * 100
 	for i := range profiles {
 		var totalDays, presentDays int
 		_ = db.QueryRow("SELECT COUNT(*) FROM attendance WHERE student_id = ?", profiles[i].StudentID).Scan(&totalDays)
@@ -78,27 +69,21 @@ func EvaluateAllStudents(db *sql.DB) ([]StudentRiskProfile, error) {
 		if totalDays > 0 {
 			profiles[i].AttendanceRate = math.Round((float64(presentDays)/float64(totalDays))*1000) / 10
 		} else {
-			// If no attendance has been recorded yet, assume baseline 100%
 			profiles[i].AttendanceRate = 100.0
 		}
 
-		// 3. Compute average exam score for each student
-		// Avg Score = SUM(score) / SUM(max_score) * 100
 		var totalScore, totalMax sql.NullFloat64
 		_ = db.QueryRow("SELECT SUM(score), SUM(max_score) FROM marks WHERE student_id = ?", profiles[i].StudentID).Scan(&totalScore, &totalMax)
 
 		if totalMax.Valid && totalMax.Float64 > 0 {
 			profiles[i].AverageScore = math.Round((totalScore.Float64/totalMax.Float64)*1000) / 10
 		} else {
-			// If no exams taken yet, default to baseline 80%
 			profiles[i].AverageScore = 80.0
 		}
 
-		// 4. Calculate weighted composite score
 		profiles[i].RiskScore, profiles[i].Status = ComputeRiskScore(profiles[i].AttendanceRate, profiles[i].AverageScore)
 	}
 
-	// 5. Sort students so Critical and Warning students appear at the top
 	sort.Slice(profiles, func(i, j int) bool {
 		return profiles[i].RiskScore < profiles[j].RiskScore
 	})
@@ -106,9 +91,8 @@ func EvaluateAllStudents(db *sql.DB) ([]StudentRiskProfile, error) {
 	return profiles, nil
 }
 
-// FindAbsenceAlerts identifies students with consecutive recent absences (>= 2 days).
+// FindAbsenceAlerts returns students with at least two recent absences.
 func FindAbsenceAlerts(db *sql.DB) ([]AbsenceAlert, error) {
-	// Query students who have 2 or more consecutive absences recently
 	query := `
 		SELECT s.id, s.roll_no, s.name, s.class, s.section, COALESCE(s.parent_phone, ''), COUNT(a.id) as absent_count
 		FROM students s

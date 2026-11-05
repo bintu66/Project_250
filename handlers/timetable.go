@@ -62,7 +62,7 @@ func TimetablePage(w http.ResponseWriter, r *http.Request) {
 	tmpl.ExecuteTemplate(w, "layout", data)
 }
 
-// TimetableGenerate triggers the automated conflict-free schedule algorithm.
+// TimetableGenerate creates a schedule for the selected class.
 func TimetableGenerate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Redirect(w, r, "/timetable", http.StatusSeeOther)

@@ -4,15 +4,15 @@
   <!-- Welcome Banner -->
   <div class="bg-gradient-to-r from-slate-900 to-slate-800 p-6 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <h2 class="text-xl font-bold text-white tracking-tight">Campus Overview &amp; Intelligence</h2>
-      <p class="text-xs text-slate-400 mt-1">Real-time tracking of student academic risk, daily attendance, and staff allocations.</p>
+      <h2 class="text-xl font-bold text-white tracking-tight">Dashboard</h2>
+      <p class="text-xs text-slate-400 mt-1">Attendance, student results, and school records.</p>
     </div>
     <div class="flex gap-2">
       <a href="/attendance" class="px-3.5 py-2 bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold rounded-xl shadow-md transition flex items-center gap-1.5">
-        <span>✅</span> Mark Attendance
+        Mark Attendance
       </a>
       <a href="/marks" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl border border-slate-700 transition flex items-center gap-1.5">
-        <span>📝</span> Enter Marks
+        Enter Marks
       </a>
     </div>
   </div>
@@ -27,7 +27,7 @@
         <p class="text-[11px] text-emerald-400 mt-0.5 font-medium">Active Students</p>
       </div>
       <div class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-lg border border-indigo-500/20">
-        👥
+        Students
       </div>
     </div>
 
@@ -39,7 +39,7 @@
         <p class="text-[11px] text-indigo-400 mt-0.5 font-medium">Teachers on duty</p>
       </div>
       <div class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center text-lg border border-purple-500/20">
-        👨‍🏫
+        Faculty
       </div>
     </div>
 
@@ -51,7 +51,7 @@
         <p class="text-[11px] text-slate-400 mt-0.5 font-medium">{{.TodayTotalMarked}} marked today</p>
       </div>
       <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-lg border border-emerald-500/20">
-        📅
+        Attendance
       </div>
     </div>
 
@@ -63,7 +63,7 @@
         <p class="text-[11px] text-amber-400 mt-0.5 font-medium">{{.WarningCount}} in warning zone</p>
       </div>
       <div class="w-10 h-10 rounded-xl bg-red-500/10 text-red-400 flex items-center justify-center text-lg border border-red-500/20">
-        ⚠️
+        Risk
       </div>
     </div>
   </div>
@@ -72,7 +72,6 @@
   {{if .AbsenceAlerts}}
   <div class="bg-red-950/20 border border-red-500/30 rounded-2xl p-5 space-y-3">
     <div class="flex items-center gap-2">
-      <span class="text-lg">🚨</span>
       <h3 class="text-sm font-bold text-red-400 uppercase tracking-wider">Immediate Absence Warnings</h3>
       <span class="text-[11px] text-slate-400">&bull; Students with &ge; 2 consecutive recent absences</span>
     </div>
@@ -97,7 +96,7 @@
     <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <div>
         <h3 class="font-bold text-white text-sm flex items-center gap-2">
-          <span>🎯</span> Academic Risk Engine (Student Health Scores)
+          Academic Risk Engine
         </h3>
         <p class="text-xs text-slate-400 mt-0.5">Calculated as: <code class="text-indigo-400 bg-slate-900 px-1.5 py-0.5 rounded text-[11px]">50% Attendance + 50% Exam Average</code></p>
       </div>

@@ -8,7 +8,6 @@ import (
 
 // We use a simple cookie to track who is logged in.
 // The cookie holds the user ID. On each request we look up the user from DB.
-// (Simple and easy to explain to Sir — no extra session library needed for now.)
 
 type contextKey string
 
