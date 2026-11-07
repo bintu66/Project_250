@@ -12,13 +12,25 @@ import (
 )
 
 type StudentAttendanceItem struct {
-	StudentID   int
-	RollNo      string
-	Name        string
-	Class       string
-	Section     string
-	Status      string // "present", "absent", "late", "excused", or ""
-	MarkedAt    string
+	StudentID int
+	RollNo    string
+	Name      string
+	Class     string
+	Section   string
+	Status    string // "present", "absent", "late", "excused", or ""
+	MarkedAt  string
+}
+
+type AttendanceSummaryItem struct {
+	RollNo  string
+	Name    string
+	Section string
+	Present int
+	Absent  int
+	Late    int
+	Excused int
+	Total   int
+	Rate    string
 }
 
 // AttendancePage displays the manual attendance sheet for a selected class & date.
@@ -26,11 +38,25 @@ func AttendancePage(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetUser(r)
 
 	selectedDate := r.URL.Query().Get("date")
-	if selectedDate == "" {
-		selectedDate = time.Now().Format("2006-01-02")
+	today := time.Now()
+	if parsedDate, err := time.Parse("2006-01-02", selectedDate); err == nil {
+		today = parsedDate
+	} else {
+		selectedDate = today.Format("2006-01-02")
 	}
 
 	selectedClass := r.URL.Query().Get("class")
+	startDate := r.URL.Query().Get("start_date")
+	endDate := r.URL.Query().Get("end_date")
+	if _, err := time.Parse("2006-01-02", endDate); err != nil {
+		endDate = selectedDate
+	}
+	if _, err := time.Parse("2006-01-02", startDate); err != nil {
+		startDate = today.AddDate(0, 0, -29).Format("2006-01-02")
+	}
+	if startDate > endDate {
+		startDate, endDate = endDate, startDate
+	}
 
 	// 1. Fetch available classes
 	classRows, err := db.DB.Query("SELECT DISTINCT class FROM students ORDER BY class")
@@ -86,6 +112,43 @@ func AttendancePage(w http.ResponseWriter, r *http.Request) {
 		attendanceRate = float64(presentCount) / float64(len(items)) * 100.0
 	}
 
+	var summary []AttendanceSummaryItem
+	var summaryPresent, summaryAbsent, summaryLate, summaryExcused int
+	if selectedClass != "" {
+		rows, err := db.DB.Query(`
+			SELECT s.roll_no, s.name, s.section,
+			       COALESCE(SUM(CASE WHEN a.status = 'present' THEN 1 ELSE 0 END), 0),
+			       COALESCE(SUM(CASE WHEN a.status = 'absent' THEN 1 ELSE 0 END), 0),
+			       COALESCE(SUM(CASE WHEN a.status = 'late' THEN 1 ELSE 0 END), 0),
+			       COALESCE(SUM(CASE WHEN a.status = 'excused' THEN 1 ELSE 0 END), 0)
+			FROM students s
+			LEFT JOIN attendance a
+			  ON a.student_id = s.id AND a.date BETWEEN ? AND ?
+			WHERE s.class = ?
+			GROUP BY s.id, s.roll_no, s.name, s.section
+			ORDER BY s.roll_no
+		`, startDate, endDate, selectedClass)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var item AttendanceSummaryItem
+				if err := rows.Scan(&item.RollNo, &item.Name, &item.Section, &item.Present, &item.Absent, &item.Late, &item.Excused); err == nil {
+					item.Total = item.Present + item.Absent + item.Late + item.Excused
+					rate := 0.0
+					if item.Total > 0 {
+						rate = float64(item.Present) / float64(item.Total) * 100
+					}
+					item.Rate = fmt.Sprintf("%.1f", rate)
+					summary = append(summary, item)
+					summaryPresent += item.Present
+					summaryAbsent += item.Absent
+					summaryLate += item.Late
+					summaryExcused += item.Excused
+				}
+			}
+		}
+	}
+
 	data := map[string]interface{}{
 		"User":           user,
 		"PageTitle":      "Attendance Tracker",
@@ -98,6 +161,13 @@ func AttendancePage(w http.ResponseWriter, r *http.Request) {
 		"AbsentCount":    absentCount,
 		"LateCount":      lateCount,
 		"AttendanceRate": fmt.Sprintf("%.1f", attendanceRate),
+		"Summary":        summary,
+		"SummaryStart":   startDate,
+		"SummaryEnd":     endDate,
+		"SummaryPresent": summaryPresent,
+		"SummaryAbsent":  summaryAbsent,
+		"SummaryLate":    summaryLate,
+		"SummaryExcused": summaryExcused,
 	}
 
 	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/attendance_manual.html"))

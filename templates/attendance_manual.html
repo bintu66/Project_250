@@ -135,5 +135,71 @@
   </div>
   {{end}}
 
+  <!-- Class Attendance Summary -->
+  <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+    <div class="p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <h3 class="text-sm font-semibold text-white">Class Attendance Summary</h3>
+        <p class="text-xs text-slate-400 mt-1">Review attendance trends for each student over a selected period.</p>
+      </div>
+      <form method="GET" action="/attendance" class="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="class" value="{{.SelectedClass}}">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">From</label>
+          <input type="date" name="start_date" value="{{.SummaryStart}}"
+            class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">To</label>
+          <input type="date" name="end_date" value="{{.SummaryEnd}}"
+            class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+        </div>
+        <input type="hidden" name="date" value="{{.SelectedDate}}">
+        <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold border border-slate-700 transition">
+          Update Summary
+        </button>
+      </form>
+    </div>
+
+    {{if .Summary}}
+    <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap gap-x-5 gap-y-2 text-[11px] font-semibold">
+      <span class="text-emerald-400">Present: {{.SummaryPresent}}</span>
+      <span class="text-red-400">Absent: {{.SummaryAbsent}}</span>
+      <span class="text-amber-400">Late: {{.SummaryLate}}</span>
+      <span class="text-slate-400">Excused: {{.SummaryExcused}}</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-900/80 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+          <tr>
+            <th class="py-3 px-4">Roll</th>
+            <th class="py-3 px-4">Student</th>
+            <th class="py-3 px-4">Present</th>
+            <th class="py-3 px-4">Absent</th>
+            <th class="py-3 px-4">Late</th>
+            <th class="py-3 px-4">Excused</th>
+            <th class="py-3 px-4 text-right">Rate</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/60 text-slate-300">
+          {{range .Summary}}
+          <tr class="hover:bg-slate-900/40 transition">
+            <td class="py-3 px-4 font-mono font-medium text-brand-400">{{.RollNo}}</td>
+            <td class="py-3 px-4 font-semibold text-white">{{.Name}}</td>
+            <td class="py-3 px-4 text-emerald-400">{{.Present}}</td>
+            <td class="py-3 px-4 text-red-400">{{.Absent}}</td>
+            <td class="py-3 px-4 text-amber-400">{{.Late}}</td>
+            <td class="py-3 px-4 text-slate-400">{{.Excused}}</td>
+            <td class="py-3 px-4 text-right font-semibold text-white">{{.Rate}}%</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="p-8 text-center text-sm text-slate-500">No students or attendance records found for this class.</p>
+    {{end}}
+  </div>
+
 </div>
 {{end}}
