@@ -97,6 +97,39 @@ func TestStudentCreateAndList(t *testing.T) {
 	if !strings.Contains(listW.Body.String(), "John Doe") {
 		t.Fatalf("expected student list to contain 'John Doe'")
 	}
+
+	if _, err := db.DB.Exec(
+		"INSERT INTO students (roll_no, name, class, section, parent_phone) VALUES (?, ?, ?, ?, ?)",
+		"SEARCH-OTHER", "Jane Example", "11", "B", "5550000",
+	); err != nil {
+		t.Fatalf("failed to create search fixture: %v", err)
+	}
+
+	for _, test := range []struct {
+		query string
+		want  string
+		avoid string
+	}{
+		{query: "John", want: "John Doe", avoid: "Jane Example"},
+		{query: "101", want: "John Doe", avoid: "Jane Example"},
+		{query: "11", want: "Jane Example", avoid: "John Doe"},
+		{query: "5550000", want: "Jane Example", avoid: "John Doe"},
+		{query: "%", want: "No students match", avoid: "John Doe"},
+	} {
+		searchURL := "/students?q=" + url.QueryEscape(test.query)
+		searchReq := httptest.NewRequest("GET", searchURL, nil)
+		searchReq = searchReq.WithContext(
+			middleware.WithTestUser(searchReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+		)
+		searchW := httptest.NewRecorder()
+		handlers.StudentsPage(searchW, searchReq)
+		if !strings.Contains(searchW.Body.String(), test.want) {
+			t.Errorf("search %q did not contain %q", test.query, test.want)
+		}
+		if strings.Contains(searchW.Body.String(), test.avoid) {
+			t.Errorf("search %q unexpectedly contained %q", test.query, test.avoid)
+		}
+	}
 }
 
 func TestTeacherCreateAndList(t *testing.T) {
@@ -606,5 +639,3 @@ func TestHomeworkAndAssignmentsWorkflow(t *testing.T) {
 		t.Fatalf("expected assignment to be deleted")
 	}
 }
-
-

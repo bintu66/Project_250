@@ -1,18 +1,32 @@
 package handlers
 
 import (
+	"database/sql"
 	"html/template"
 	"net/http"
 	"school-monitor/db"
 	"school-monitor/middleware"
 	"school-monitor/models"
+	"strings"
 )
 
 // StudentsPage lists all students and allows adding a new student.
 func StudentsPage(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetUser(r)
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
 
-	rows, err := db.DB.Query("SELECT id, roll_no, name, class, section, COALESCE(parent_phone, '') FROM students ORDER BY class, roll_no")
+	query := "SELECT id, roll_no, name, class, section, COALESCE(parent_phone, '') FROM students"
+	var rows *sql.Rows
+	var err error
+	if search == "" {
+		rows, err = db.DB.Query(query + " ORDER BY class, roll_no")
+	} else {
+		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(search) + "%"
+		rows, err = db.DB.Query(
+			query+" WHERE roll_no LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!' OR class LIKE ? ESCAPE '!' OR section LIKE ? ESCAPE '!' OR parent_phone LIKE ? ESCAPE '!' ORDER BY class, roll_no",
+			pattern, pattern, pattern, pattern, pattern,
+		)
+	}
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
@@ -22,15 +36,22 @@ func StudentsPage(w http.ResponseWriter, r *http.Request) {
 	var students []models.Student
 	for rows.Next() {
 		var s models.Student
-		if err := rows.Scan(&s.ID, &s.RollNo, &s.Name, &s.Class, &s.Section, &s.ParentPhone); err == nil {
-			students = append(students, s)
+		if err := rows.Scan(&s.ID, &s.RollNo, &s.Name, &s.Class, &s.Section, &s.ParentPhone); err != nil {
+			http.Error(w, "Database error", http.StatusInternalServerError)
+			return
 		}
+		students = append(students, s)
+	}
+	if err := rows.Err(); err != nil {
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
 	}
 
 	data := map[string]interface{}{
 		"User":      user,
 		"PageTitle": "Student Directory",
 		"Students":  students,
+		"Search":    search,
 	}
 
 	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/students.html"))
