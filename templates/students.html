@@ -59,9 +59,15 @@
           Search
         </button>
       </form>
-      {{if .Search}}
-      <a href="/students" class="text-xs text-slate-400 hover:text-white transition">Clear search</a>
-      {{end}}
+      <div class="flex items-center gap-3">
+        {{if .Search}}
+        <a href="/students" class="text-xs text-slate-400 hover:text-white transition">Clear search</a>
+        {{end}}
+        <a href="/students/export{{if .Search}}?q={{.Search | urlquery}}{{end}}"
+          class="px-3 py-2 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs font-semibold transition whitespace-nowrap">
+          Export CSV
+        </a>
+      </div>
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-left text-xs">

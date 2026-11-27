@@ -31,6 +31,7 @@ func main() {
 	auth.HandleFunc("/", handlers.Dashboard).Methods("GET")
 
 	auth.HandleFunc("/students", handlers.StudentsPage).Methods("GET")
+	auth.HandleFunc("/students/export", handlers.StudentsExport).Methods("GET")
 	auth.HandleFunc("/students/create", handlers.StudentCreate).Methods("POST")
 	auth.HandleFunc("/students/delete", handlers.StudentDelete).Methods("POST")
 

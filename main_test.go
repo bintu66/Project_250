@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/csv"
 	"fmt"
 	"html"
 	"net/http"
@@ -104,6 +105,12 @@ func TestStudentCreateAndList(t *testing.T) {
 	); err != nil {
 		t.Fatalf("failed to create search fixture: %v", err)
 	}
+	if _, err := db.DB.Exec(
+		"INSERT INTO students (roll_no, name, class, section, parent_phone) VALUES (?, ?, ?, ?, ?)",
+		"CSV-TEST", "=2+2", "12", "A", "5551234",
+	); err != nil {
+		t.Fatalf("failed to create CSV fixture: %v", err)
+	}
 
 	for _, test := range []struct {
 		query string
@@ -129,6 +136,42 @@ func TestStudentCreateAndList(t *testing.T) {
 		if strings.Contains(searchW.Body.String(), test.avoid) {
 			t.Errorf("search %q unexpectedly contained %q", test.query, test.avoid)
 		}
+	}
+
+	exportReq := httptest.NewRequest("GET", "/students/export?q=Jane", nil)
+	exportW := httptest.NewRecorder()
+	handlers.StudentsExport(exportW, exportReq)
+	if exportW.Code != http.StatusOK {
+		t.Fatalf("expected CSV export status 200, got %d", exportW.Code)
+	}
+	if got := exportW.Header().Get("Content-Type"); got != "text/csv; charset=utf-8" {
+		t.Errorf("unexpected CSV content type %q", got)
+	}
+	if got := exportW.Header().Get("Content-Disposition"); !strings.Contains(got, `filename="students.csv"`) {
+		t.Errorf("unexpected CSV disposition %q", got)
+	}
+	csvRows, err := csv.NewReader(strings.NewReader(exportW.Body.String())).ReadAll()
+	if err != nil {
+		t.Fatalf("failed to read CSV export: %v", err)
+	}
+	if len(csvRows) != 2 || csvRows[1][1] != "Jane Example" {
+		t.Fatalf("expected filtered export to contain only Jane Example, got %v", csvRows)
+	}
+
+	allExportW := httptest.NewRecorder()
+	handlers.StudentsExport(allExportW, httptest.NewRequest("GET", "/students/export", nil))
+	allRows, err := csv.NewReader(strings.NewReader(allExportW.Body.String())).ReadAll()
+	if err != nil {
+		t.Fatalf("failed to read full CSV export: %v", err)
+	}
+	foundSafeCell := false
+	for _, row := range allRows[1:] {
+		if row[0] == "CSV-TEST" {
+			foundSafeCell = row[1] == "'=2+2"
+		}
+	}
+	if !foundSafeCell {
+		t.Fatal("expected formula-like student data to be neutralized in CSV export")
 	}
 }
 
