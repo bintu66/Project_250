@@ -1,89 +1,65 @@
 {{define "content"}}
-<div class="space-y-8">
+<div class="space-y-6">
 
-  <!-- Welcome Banner -->
-  <div class="bg-gradient-to-r from-slate-900 to-slate-800 p-6 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <h2 class="text-xl font-bold text-white tracking-tight">Dashboard</h2>
-      <p class="text-xs text-slate-400 mt-1">Attendance, student results, and school records.</p>
+      <h2 class="text-xl font-semibold text-white tracking-tight">School Overview</h2>
+      <p class="text-sm text-slate-400 mt-1">Daily attendance, exam averages, and students who need attention.</p>
     </div>
-    <div class="flex gap-2">
-      <a href="/attendance" class="px-3.5 py-2 bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold rounded-xl shadow-md transition flex items-center gap-1.5">
-        Mark Attendance
-      </a>
-      <a href="/marks" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl border border-slate-700 transition flex items-center gap-1.5">
+    <div class="flex items-center gap-3">
+      <a href="/marks" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium rounded-md border border-slate-700 transition">
         Enter Marks
       </a>
+      <a href="/attendance" class="px-3.5 py-2 bg-brand-500 hover:bg-brand-600 text-white text-xs font-medium rounded-md transition">
+        Mark Attendance
+      </a>
     </div>
   </div>
 
-  <!-- Metric KPI Cards -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-    <!-- Card 1: Students -->
-    <div class="bg-slate-950 p-5 rounded-2xl border border-slate-800/80 shadow-sm flex items-center justify-between">
-      <div>
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Enrolled</p>
-        <h3 class="text-2xl font-black text-white mt-1">{{.StudentCount}}</h3>
-        <p class="text-[11px] text-emerald-400 mt-0.5 font-medium">Active Students</p>
-      </div>
-      <div class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-lg border border-indigo-500/20">
-        Students
-      </div>
+  <!-- Stat Banner (Clean 4-column bar, tabular-nums, no icon boxes) -->
+  <div class="bg-slate-950 border border-slate-800 rounded-lg grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
+    <div class="p-4">
+      <p class="text-xs font-medium text-slate-400">Enrolled Students</p>
+      <p class="text-2xl font-semibold text-white mt-1 tabular-nums">{{.StudentCount}}</p>
+      <p class="text-xs text-slate-500 mt-1">Active across all classes</p>
     </div>
 
-    <!-- Card 2: Faculty -->
-    <div class="bg-slate-950 p-5 rounded-2xl border border-slate-800/80 shadow-sm flex items-center justify-between">
-      <div>
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Faculty Staff</p>
-        <h3 class="text-2xl font-black text-white mt-1">{{.TeacherCount}}</h3>
-        <p class="text-[11px] text-indigo-400 mt-0.5 font-medium">Teachers on duty</p>
-      </div>
-      <div class="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center text-lg border border-purple-500/20">
-        Faculty
-      </div>
+    <div class="p-4">
+      <p class="text-xs font-medium text-slate-400">Faculty Staff</p>
+      <p class="text-2xl font-semibold text-white mt-1 tabular-nums">{{.TeacherCount}}</p>
+      <p class="text-xs text-slate-500 mt-1">Assigned subject teachers</p>
     </div>
 
-    <!-- Card 3: Today's Attendance -->
-    <div class="bg-slate-950 p-5 rounded-2xl border border-slate-800/80 shadow-sm flex items-center justify-between">
-      <div>
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Today's Attendance</p>
-        <h3 class="text-2xl font-black text-white mt-1">{{.TodayAttendancePct}}</h3>
-        <p class="text-[11px] text-slate-400 mt-0.5 font-medium">{{.TodayTotalMarked}} marked today</p>
-      </div>
-      <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-lg border border-emerald-500/20">
-        Attendance
-      </div>
+    <div class="p-4">
+      <p class="text-xs font-medium text-slate-400">Today's Attendance</p>
+      <p class="text-2xl font-semibold text-white mt-1 tabular-nums">{{.TodayAttendancePct}}</p>
+      <p class="text-xs text-slate-500 mt-1 tabular-nums">{{.TodayTotalMarked}} marked today</p>
     </div>
 
-    <!-- Card 4: Academic Risk -->
-    <div class="bg-slate-950 p-5 rounded-2xl border border-red-500/20 bg-red-500/5 shadow-sm flex items-center justify-between">
-      <div>
-        <p class="text-[11px] font-semibold text-red-400 uppercase tracking-wider">Students At Risk</p>
-        <h3 class="text-2xl font-black text-red-400 mt-1">{{.CriticalCount}}</h3>
-        <p class="text-[11px] text-amber-400 mt-0.5 font-medium">{{.WarningCount}} in warning zone</p>
-      </div>
-      <div class="w-10 h-10 rounded-xl bg-red-500/10 text-red-400 flex items-center justify-center text-lg border border-red-500/20">
-        Risk
-      </div>
+    <div class="p-4">
+      <p class="text-xs font-medium text-slate-400">Academic Risk</p>
+      <p class="text-2xl font-semibold {{if gt .CriticalCount 0}}text-red-400{{else}}text-emerald-400{{end}} mt-1 tabular-nums">{{.CriticalCount}} critical</p>
+      <p class="text-xs text-slate-500 mt-1 tabular-nums">{{.WarningCount}} in warning zone</p>
     </div>
   </div>
 
-  <!-- Consecutive Absence Alerts (Early Warning) -->
+  <!-- Consecutive Absence Alerts -->
   {{if .AbsenceAlerts}}
-  <div class="bg-red-950/20 border border-red-500/30 rounded-2xl p-5 space-y-3">
-    <div class="flex items-center gap-2">
-      <h3 class="text-sm font-bold text-red-400 uppercase tracking-wider">Immediate Absence Warnings</h3>
-      <span class="text-[11px] text-slate-400">&bull; Students with &ge; 2 consecutive recent absences</span>
+  <div class="bg-slate-950 border border-red-500/30 rounded-lg p-5 space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+      <h3 class="text-sm font-semibold text-red-400">Absence Warnings</h3>
+      <span class="text-xs text-slate-400">Students with 2 or more consecutive recent absences</span>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
       {{range .AbsenceAlerts}}
-      <div class="bg-slate-950/80 p-3.5 rounded-xl border border-red-500/20 flex items-center justify-between text-xs">
+      <div class="bg-slate-900 p-3 rounded-md border border-slate-800 flex items-center justify-between text-xs">
         <div>
-          <span class="font-bold text-white block">{{.Name}} (Roll: {{.RollNo}})</span>
-          <span class="text-slate-400 text-[11px]">Class {{.Class}}-{{.Section}} &bull; Phone: {{if .ParentPhone}}{{.ParentPhone}}{{else}}N/A{{end}}</span>
+          <span class="font-medium text-white block">{{.Name}} ({{.RollNo}})</span>
+          <span class="text-slate-400">Class {{.Class}}-{{.Section}} &middot; {{if .ParentPhone}}{{.ParentPhone}}{{else}}No phone{{end}}</span>
         </div>
-        <span class="px-2 py-1 rounded-full bg-red-500/20 text-red-400 font-bold text-[11px] border border-red-500/30">
-          {{.AbsentStreak}}d Absent
+        <span class="px-2 py-0.5 rounded bg-red-500/15 text-red-400 font-medium tabular-nums">
+          {{.AbsentStreak}}d absent
         </span>
       </div>
       {{end}}
@@ -91,71 +67,69 @@
   </div>
   {{end}}
 
-  <!-- Academic Risk Indicator Engine Table -->
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-    <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+  <!-- Focal Point: Academic Risk Engine -->
+  <div class="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
+    <div class="p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
-        <h3 class="font-bold text-white text-sm flex items-center gap-2">
-          Academic Risk Engine
-        </h3>
-        <p class="text-xs text-slate-400 mt-0.5">Calculated as: <code class="text-indigo-400 bg-slate-900 px-1.5 py-0.5 rounded text-[11px]">50% Attendance + 50% Exam Average</code></p>
+        <h3 class="font-semibold text-white text-sm">Academic Risk Engine</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Score combines 50% attendance rate and 50% exam average, sorted with lowest scores first.</p>
       </div>
-      <div class="flex items-center gap-3 text-[11px] text-slate-400">
-        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> &ge;75% Good</span>
-        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> 50-74% Warning</span>
-        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-400"></span> &lt;50% Critical</span>
+      <div class="flex items-center gap-4 text-xs text-slate-400 shrink-0">
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm bg-emerald-400"></span> 75%+ Good</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm bg-amber-400"></span> 50-74% Warning</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm bg-red-400"></span> &lt;50% Critical</span>
       </div>
     </div>
 
     <div class="overflow-x-auto">
       <table class="w-full text-left text-xs">
-        <thead class="bg-slate-900/80 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+        <thead class="bg-slate-900/70 text-slate-400 font-medium border-b border-slate-800">
           <tr>
             <th class="py-3 px-4">Roll</th>
-            <th class="py-3 px-4">Student Name</th>
+            <th class="py-3 px-4">Student</th>
             <th class="py-3 px-4">Class</th>
-            <th class="py-3 px-4 text-center">Attendance %</th>
-            <th class="py-3 px-4 text-center">Exam Average %</th>
-            <th class="py-3 px-4 text-center">Health Score</th>
-            <th class="py-3 px-4 text-center">Risk Status</th>
-            <th class="py-3 px-4 text-right">Action</th>
+            <th class="py-3 px-4 text-right">Attendance</th>
+            <th class="py-3 px-4 text-right">Exam Avg</th>
+            <th class="py-3 px-4 text-right">Health Score</th>
+            <th class="py-3 px-4">Status</th>
+            <th class="py-3 px-4 text-right">Transcript</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-800/60 text-slate-300">
+        <tbody class="divide-y divide-slate-800/70 text-slate-300">
           {{if .Profiles}}
             {{range .Profiles}}
             <tr class="hover:bg-slate-900/40 transition">
-              <td class="py-3 px-4 font-mono font-medium text-brand-400">{{.RollNo}}</td>
-              <td class="py-3 px-4 font-semibold text-white">{{.Name}}</td>
-              <td class="py-3 px-4">Grade {{.Class}} - {{.Section}}</td>
-              <td class="py-3 px-4 text-center font-mono font-semibold {{if lt .AttendanceRate 75.0}}text-red-400{{else}}text-emerald-400{{end}}">
+              <td class="py-3 px-4 font-mono text-slate-400">{{.RollNo}}</td>
+              <td class="py-3 px-4 font-medium text-white">{{.Name}}</td>
+              <td class="py-3 px-4 text-slate-400">Grade {{.Class}}-{{.Section}}</td>
+              <td class="py-3 px-4 text-right tabular-nums {{if lt .AttendanceRate 75.0}}text-red-400{{else}}text-emerald-400{{end}}">
                 {{.AttendanceRate}}%
               </td>
-              <td class="py-3 px-4 text-center font-mono font-semibold {{if lt .AverageScore 50.0}}text-red-400{{else}}text-slate-300{{end}}">
+              <td class="py-3 px-4 text-right tabular-nums {{if lt .AverageScore 50.0}}text-red-400{{else}}text-slate-300{{end}}">
                 {{.AverageScore}}%
               </td>
-              <td class="py-3 px-4 text-center font-mono font-bold text-white text-sm">
+              <td class="py-3 px-4 text-right font-semibold text-white tabular-nums">
                 {{.RiskScore}}
               </td>
-              <td class="py-3 px-4 text-center">
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider
-                  {{if eq .Status "Good"}}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
-                  {{else if eq .Status "Warning"}}bg-amber-500/10 text-amber-400 border border-amber-500/20
-                  {{else}}bg-red-500/10 text-red-400 border border-red-500/20{{end}}">
+              <td class="py-3 px-4">
+                <span class="inline-block px-2 py-0.5 rounded text-xs font-medium
+                  {{if eq .Status "Good"}}bg-emerald-500/10 text-emerald-400
+                  {{else if eq .Status "Warning"}}bg-amber-500/10 text-amber-400
+                  {{else}}bg-red-500/10 text-red-400{{end}}">
                   {{.Status}}
                 </span>
               </td>
               <td class="py-3 px-4 text-right">
-                <a href="/report-card?student_id={{.StudentID}}" class="text-indigo-400 hover:text-indigo-300 font-semibold text-[11px] hover:underline">
-                  Report Card &rarr;
+                <a href="/report-card?student_id={{.StudentID}}" class="text-brand-400 hover:underline font-medium">
+                  View Report
                 </a>
               </td>
             </tr>
             {{end}}
           {{else}}
             <tr>
-              <td colspan="8" class="py-8 text-center text-slate-500">
-                No students enrolled yet. Add students in the directory to begin tracking academic risk.
+              <td colspan="8" class="py-6 px-4 text-slate-400">
+                No students enrolled yet. Add students in the Students tab to calculate risk scores.
               </td>
             </tr>
           {{end}}

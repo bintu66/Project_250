@@ -1,18 +1,17 @@
 {{define "content"}}
 <div class="space-y-6">
 
-  <!-- Header & Actions -->
+  <!-- Header & Filter -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <h2 class="text-xl font-bold text-white tracking-tight">Homework &amp; Assignments</h2>
-      <p class="text-xs text-slate-400 mt-0.5">Publish coursework tasks, track student submissions, and record grades.</p>
+      <h2 class="text-xl font-semibold text-white tracking-tight">Homework &amp; Assignments</h2>
+      <p class="text-sm text-slate-400 mt-1">Publish coursework tasks, track student submissions, and record grades.</p>
     </div>
 
-    <!-- Filter by Class -->
     <form method="GET" action="/homework" class="flex items-center gap-2">
-      <label class="text-xs text-slate-400 whitespace-nowrap">Filter Class:</label>
+      <label class="text-xs font-medium text-slate-400 whitespace-nowrap">Class:</label>
       <select name="class" onchange="this.form.submit()"
-        class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+        class="px-3 py-1.5 rounded-md bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
         <option value="">All Classes</option>
         {{range .Classes}}
           <option value="{{.}}" {{if eq $.CurrentClass .}}selected{{end}}>Grade {{.}}</option>
@@ -25,21 +24,19 @@
   </div>
 
   <!-- Create Assignment Form -->
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6 shadow-sm">
-    <h3 class="text-sm font-semibold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
-      Assign New Coursework
-    </h3>
+  <div class="bg-slate-950 border border-slate-800 rounded-lg p-5">
+    <h3 class="text-sm font-semibold text-white mb-4">Assign New Coursework</h3>
     <form method="POST" action="/homework/create" class="space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <div class="sm:col-span-2">
-          <label class="block text-xs text-slate-400 mb-1">Assignment Title *</label>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Assignment Title *</label>
           <input type="text" name="title" required placeholder="e.g. Chapter 4 Thermodynamics Problem Set"
-            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500">
+            class="w-full px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-brand-500">
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Target Class *</label>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Target Class *</label>
           <select name="class" required
-            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+            class="w-full px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
             <option value="">Select Class</option>
             {{range .Classes}}
               <option value="{{.}}">Grade {{.}}</option>
@@ -47,9 +44,9 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Subject *</label>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Subject *</label>
           <select name="subject" required
-            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+            class="w-full px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
             {{range .Subjects}}
               <option value="{{.}}">{{.}}</option>
             {{end}}
@@ -59,95 +56,80 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <div class="sm:col-span-3">
-          <label class="block text-xs text-slate-400 mb-1">Instructions &amp; Requirements *</label>
-          <textarea name="description" rows="2" required placeholder="Describe task expectations, required format, or submission link..."
-            class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500"></textarea>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Instructions *</label>
+          <textarea name="description" rows="2" required placeholder="Describe task expectations, required format, or submission instructions..."
+            class="w-full px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs placeholder-slate-500 focus:outline-none focus:border-brand-500"></textarea>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Due Date *</label>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Due Date *</label>
           <input type="date" name="due_date" required min="{{.Today}}"
-            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
-          <p class="text-[10px] text-slate-500 mt-1">Students will be flagged if submitted past this date.</p>
+            class="w-full px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
         </div>
       </div>
 
-      <div class="text-right">
+      <div class="flex justify-end">
         <button type="submit"
-          class="px-5 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shadow-md transition">
+          class="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-md text-xs font-medium transition">
           Publish Coursework
         </button>
       </div>
     </form>
   </div>
 
-  <!-- Assignments Grid -->
+  <!-- Assignments Directory -->
   <div class="space-y-4">
-    <div class="flex items-center justify-between">
-      <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-        Coursework Directory ({{len .Assignments}})
-      </h3>
-    </div>
+    <h3 class="text-sm font-semibold text-white">Coursework Directory ({{len .Assignments}})</h3>
 
     {{if .Assignments}}
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         {{range .Assignments}}
-        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-5 space-y-4 flex flex-col justify-between">
           <div class="space-y-3">
             <div class="flex items-start justify-between gap-2">
-              <div class="space-y-1">
-                <div class="flex items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-medium">
                     Grade {{.Class}}
                   </span>
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                  <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-medium">
                     {{.Subject}}
                   </span>
                 </div>
-                <h4 class="font-bold text-white text-sm hover:text-brand-500 transition">
+                <h4 class="font-semibold text-white text-sm hover:text-brand-400 transition">
                   <a href="/homework/detail?id={{.ID}}">{{.Title}}</a>
                 </h4>
               </div>
 
               {{if .IsOverdue}}
-                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-red-500/10 text-red-400 shrink-0 tabular-nums">
                   Overdue ({{.DueDate}})
                 </span>
               {{else}}
-                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Due: {{.DueDate}}
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/10 text-emerald-400 shrink-0 tabular-nums">
+                  Due {{.DueDate}}
                 </span>
               {{end}}
             </div>
 
-            <p class="text-xs text-slate-300 leading-relaxed line-clamp-2">{{.Description}}</p>
+            <p class="text-xs text-slate-400 leading-relaxed line-clamp-2">{{.Description}}</p>
 
-            <!-- Submission Stats Tracker -->
-            <div class="pt-2 border-t border-slate-800/80">
-              <div class="flex items-center justify-between text-xs mb-1.5">
-                <span class="text-slate-400 font-medium">Class Submissions:</span>
-                <span class="font-bold text-white font-mono">{{.SubmittedCount}} / {{.TotalStudents}}</span>
-              </div>
-              <div class="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden">
-                <div class="bg-brand-500 h-1.5 rounded-full"
-                  style="width: {{if gt .TotalStudents 0}}{{/* inline calc */}}100%{{else}}0%{{end}}"></div>
-              </div>
-              <div class="flex items-center justify-between text-[11px] text-slate-500 mt-2">
-                <span>Graded: <strong class="text-emerald-400">{{.GradedCount}}</strong></span>
-                <span>Pending Review: <strong class="text-amber-400">{{.PendingCount}}</strong></span>
-              </div>
+            <!-- Submission Stats -->
+            <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400 tabular-nums">
+              <span>Submitted: <strong class="text-white">{{.SubmittedCount}} / {{.TotalStudents}}</strong></span>
+              <span>Graded: <strong class="text-emerald-400">{{.GradedCount}}</strong> &middot; Pending: <strong class="text-amber-400">{{.PendingCount}}</strong></span>
             </div>
           </div>
 
           <!-- Card Actions -->
-          <div class="pt-3 border-t border-slate-800/60 flex items-center justify-between text-xs">
+          <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
             <a href="/homework/detail?id={{.ID}}"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/30 font-semibold transition">
-              <span>📋</span> Review &amp; Grade Submissions
+              class="text-brand-400 hover:underline font-medium">
+              Review &amp; Grade Submissions &rarr;
             </a>
 
             <form method="POST" action="/homework/delete" onsubmit="return confirm('Delete this assignment?');">
               <input type="hidden" name="id" value="{{.ID}}">
-              <button type="submit" class="text-slate-500 hover:text-red-400 font-medium transition">
+              <button type="submit" class="text-slate-400 hover:text-red-400 font-medium transition">
                 Delete
               </button>
             </form>
@@ -156,7 +138,7 @@
         {{end}}
       </div>
     {{else}}
-      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-12 text-center text-slate-500 text-xs">
+      <div class="bg-slate-950 border border-slate-800 rounded-lg p-6 text-sm text-slate-400">
         No coursework found for this filter. Create an assignment using the form above.
       </div>
     {{end}}

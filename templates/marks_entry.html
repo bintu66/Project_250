@@ -2,19 +2,17 @@
 <div class="space-y-6">
 
   <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-      <h2 class="text-xl font-bold text-white tracking-tight">Examinations & Marks Entry</h2>
-      <p class="text-xs text-slate-400 mt-0.5">Record subject scores, exam assessments, and grade evaluations.</p>
-    </div>
+  <div>
+    <h2 class="text-xl font-semibold text-white tracking-tight">Examinations &amp; Marks Entry</h2>
+    <p class="text-sm text-slate-400 mt-1">Record subject scores, compute letter grades, and open printable report cards.</p>
   </div>
 
   <!-- Filter Bar -->
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 shadow-sm">
+  <div class="bg-slate-950 border border-slate-800 rounded-lg p-4">
     <form method="GET" action="/marks" class="flex flex-wrap items-end gap-4">
       <div>
-        <label class="block text-xs font-semibold text-slate-400 mb-1">Class / Grade</label>
-        <select name="class" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+        <label class="block text-xs font-medium text-slate-400 mb-1">Class / Grade</label>
+        <select name="class" class="px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
           {{range .Classes}}
             <option value="{{.}}" {{if eq . $.SelectedClass}}selected{{end}}>Grade {{.}}</option>
           {{end}}
@@ -22,8 +20,8 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold text-slate-400 mb-1">Subject</label>
-        <select name="subject" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+        <label class="block text-xs font-medium text-slate-400 mb-1">Subject</label>
+        <select name="subject" class="px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
           {{range .Subjects}}
             <option value="{{.}}" {{if eq . $.SelectedSubject}}selected{{end}}>{{.}}</option>
           {{end}}
@@ -31,16 +29,16 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold text-slate-400 mb-1">Examination</label>
-        <select name="exam" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+        <label class="block text-xs font-medium text-slate-400 mb-1">Examination</label>
+        <select name="exam" class="px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
           <option value="quiz" {{if eq .SelectedExam "quiz"}}selected{{end}}>Class Quiz / Unit Test</option>
           <option value="midterm" {{if eq .SelectedExam "midterm"}}selected{{end}}>Midterm Exam</option>
           <option value="final" {{if eq .SelectedExam "final"}}selected{{end}}>Final Examination</option>
         </select>
       </div>
 
-      <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold border border-slate-700 transition">
-        Filter Marks
+      <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 rounded-md text-xs font-medium border border-slate-700 transition">
+        Load Sheet
       </button>
     </form>
   </div>
@@ -52,57 +50,56 @@
     <input type="hidden" name="subject" value="{{.SelectedSubject}}">
     <input type="hidden" name="exam" value="{{.SelectedExam}}">
 
-    <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+    <div class="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
-        <span class="text-xs font-semibold text-slate-300">
-          {{.SelectedSubject}} &bull; Class {{.SelectedClass}} &bull; <span class="capitalize text-brand-400 font-bold">{{.SelectedExam}}</span>
+        <span class="text-xs font-medium text-slate-300">
+          {{.SelectedSubject}} &middot; Class {{.SelectedClass}} &middot; <span class="capitalize text-white">{{.SelectedExam}}</span>
         </span>
-        <button type="submit" class="px-5 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shadow-md transition">
-          Save All Scores
+        <button type="submit" class="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-md text-xs font-medium transition">
+          Save Scores
         </button>
       </div>
 
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs">
-          <thead class="bg-slate-900/80 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+          <thead class="bg-slate-900/70 text-slate-400 font-medium border-b border-slate-800">
             <tr>
               <th class="py-3 px-4">Roll</th>
               <th class="py-3 px-4">Student</th>
               <th class="py-3 px-4">Sec</th>
               <th class="py-3 px-4 w-40">Score (Out of 100)</th>
-              <th class="py-3 px-4 text-center">Calculated Grade</th>
-              <th class="py-3 px-4 text-center">GPA</th>
+              <th class="py-3 px-4">Grade</th>
+              <th class="py-3 px-4 text-right">GPA</th>
               <th class="py-3 px-4 text-right">Report Card</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-800/60 text-slate-300">
+          <tbody class="divide-y divide-slate-800/70 text-slate-300">
             {{range .Items}}
             <tr class="hover:bg-slate-900/40 transition">
-              <td class="py-3 px-4 font-mono font-medium text-brand-400">{{.RollNo}}</td>
-              <td class="py-3 px-4 font-semibold text-white">{{.Name}}</td>
-              <td class="py-3 px-4">{{.Section}}</td>
+              <td class="py-3 px-4 font-mono text-slate-400">{{.RollNo}}</td>
+              <td class="py-3 px-4 font-medium text-white">{{.Name}}</td>
+              <td class="py-3 px-4 text-slate-400">{{.Section}}</td>
               <td class="py-3 px-4">
                 <input type="number" step="0.5" min="0" max="100" name="score_{{.StudentID}}" value="{{.Score}}"
-                  class="w-28 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-white text-xs font-mono font-bold focus:outline-none focus:border-brand-500">
+                  class="w-28 px-3 py-1.5 rounded-md bg-slate-900 border border-slate-800 text-white text-xs tabular-nums font-medium focus:outline-none focus:border-brand-500">
               </td>
-              <td class="py-3 px-4 text-center">
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold
-                  {{if eq .Grade "A+"}}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
-                  {{else if eq .Grade "A"}}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
-                  {{else if eq .Grade "B"}}bg-blue-500/10 text-blue-400 border border-blue-500/20
-                  {{else if eq .Grade "C"}}bg-amber-500/10 text-amber-400 border border-amber-500/20
-                  {{else if eq .Grade "D"}}bg-orange-500/10 text-orange-400 border border-orange-500/20
-                  {{else}}bg-red-500/10 text-red-400 border border-red-500/20{{end}}">
+              <td class="py-3 px-4">
+                <span class="inline-block px-2 py-0.5 rounded text-xs font-medium tabular-nums
+                  {{if or (eq .Grade "A+") (eq .Grade "A")}}bg-emerald-500/10 text-emerald-400
+                  {{else if eq .Grade "B"}}bg-blue-500/10 text-blue-400
+                  {{else if eq .Grade "C"}}bg-amber-500/10 text-amber-400
+                  {{else if eq .Grade "D"}}bg-orange-500/10 text-orange-400
+                  {{else}}bg-red-500/10 text-red-400{{end}}">
                   {{.Grade}}
                 </span>
               </td>
-              <td class="py-3 px-4 text-center font-mono font-semibold text-slate-300">
+              <td class="py-3 px-4 text-right tabular-nums font-medium text-slate-300">
                 {{.GPA}}
               </td>
               <td class="py-3 px-4 text-right">
                 <a href="/report-card?student_id={{.StudentID}}&exam={{$.SelectedExam}}"
-                  class="text-indigo-400 hover:text-indigo-300 font-medium text-[11px] hover:underline">
-                  View Card &rarr;
+                  class="text-brand-400 hover:underline font-medium">
+                  View Card
                 </a>
               </td>
             </tr>
@@ -110,17 +107,11 @@
           </tbody>
         </table>
       </div>
-
-      <div class="p-4 border-t border-slate-800 text-right">
-        <button type="submit" class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shadow-md transition">
-          Save All Scores
-        </button>
-      </div>
     </div>
   </form>
   {{else}}
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl p-12 text-center text-slate-500">
-    <p>Please select a class and subject above, or make sure students are enrolled in this class.</p>
+  <div class="bg-slate-950 border border-slate-800 rounded-lg p-6 text-sm text-slate-400">
+    Select a class and subject above, or enroll students in this class first.
   </div>
   {{end}}
 

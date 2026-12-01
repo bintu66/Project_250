@@ -3,38 +3,36 @@
 
   <!-- Header -->
   <div>
-    <h2 class="text-xl font-bold text-white tracking-tight">Faculty & Staff</h2>
-    <p class="text-xs text-slate-400 mt-0.5">Faculty directory, assigned subject specializations, and contact points.</p>
+    <h2 class="text-xl font-semibold text-white tracking-tight">Faculty &amp; Staff</h2>
+    <p class="text-sm text-slate-400 mt-1">Manage teachers, subject assignments, and contact details.</p>
   </div>
 
-  <!-- Add Teacher Form Card -->
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl p-6 shadow-sm">
-    <h3 class="text-sm font-semibold text-white uppercase tracking-wider mb-4 flex items-center gap-2">
-      <span class="text-brand-500">➕</span> Add Faculty Member
-    </h3>
+  <!-- Add Teacher Form -->
+  <div class="bg-slate-950 border border-slate-800 rounded-lg p-5">
+    <h3 class="text-sm font-semibold text-white mb-4">Add Faculty Member</h3>
     <form method="POST" action="/teachers/create" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
       <div>
-        <label class="block text-xs text-slate-400 mb-1">Teacher Name *</label>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Teacher Name *</label>
         <input type="text" name="name" required placeholder="e.g. Dr. Robert House"
-          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-brand-500">
+          class="w-full px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-brand-500">
       </div>
       <div>
-        <label class="block text-xs text-slate-400 mb-1">Email Address *</label>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Email Address *</label>
         <input type="email" name="email" required placeholder="e.g. house@school.edu"
-          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-brand-500">
+          class="w-full px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-brand-500">
       </div>
       <div>
-        <label class="block text-xs text-slate-400 mb-1">Subject Specialization *</label>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Subject *</label>
         <input type="text" name="subject" required placeholder="e.g. Mathematics"
-          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-brand-500">
+          class="w-full px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-brand-500">
       </div>
       <div>
-        <label class="block text-xs text-slate-400 mb-1">Contact Phone</label>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Contact Phone</label>
         <div class="flex gap-2">
           <input type="text" name="phone" placeholder="e.g. 01800..."
-            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-brand-500">
+            class="w-full px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-brand-500">
           <button type="submit"
-            class="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shrink-0 shadow-md transition">
+            class="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-md text-xs font-medium shrink-0 transition">
             Save
           </button>
         </div>
@@ -42,33 +40,33 @@
     </form>
   </div>
 
-  <!-- Teachers Grid / Table -->
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+  <!-- Teachers Table -->
+  <div class="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
     <div class="overflow-x-auto">
       <table class="w-full text-left text-xs">
-        <thead class="bg-slate-900/80 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+        <thead class="bg-slate-900/70 text-slate-400 font-medium border-b border-slate-800">
           <tr>
-            <th class="py-3.5 px-4">Faculty Name</th>
-            <th class="py-3.5 px-4">Subject</th>
-            <th class="py-3.5 px-4">Email</th>
-            <th class="py-3.5 px-4">Phone</th>
+            <th class="py-3 px-4">Faculty Name</th>
+            <th class="py-3 px-4">Subject</th>
+            <th class="py-3 px-4">Email</th>
+            <th class="py-3 px-4">Phone</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-800/60 text-slate-300">
+        <tbody class="divide-y divide-slate-800/70 text-slate-300">
           {{if .Teachers}}
             {{range .Teachers}}
             <tr class="hover:bg-slate-900/40 transition">
-              <td class="py-3 px-4 font-semibold text-white">{{.Name}}</td>
+              <td class="py-3 px-4 font-medium text-white">{{.Name}}</td>
               <td class="py-3 px-4">
-                <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 font-medium border border-indigo-500/20">{{.Subject}}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-medium">{{.Subject}}</span>
               </td>
-              <td class="py-3 px-4 text-slate-400 font-mono text-[11px]">{{.Email}}</td>
-              <td class="py-3 px-4 text-slate-400">{{if .Phone}}{{.Phone}}{{else}}—{{end}}</td>
+              <td class="py-3 px-4 text-slate-400 font-mono">{{.Email}}</td>
+              <td class="py-3 px-4 text-slate-400 tabular-nums">{{if .Phone}}{{.Phone}}{{else}}—{{end}}</td>
             </tr>
             {{end}}
           {{else}}
             <tr>
-              <td colspan="4" class="py-8 text-center text-slate-500">
+              <td colspan="4" class="py-6 px-4 text-slate-400">
                 No faculty registered yet. Add a teacher using the form above.
               </td>
             </tr>

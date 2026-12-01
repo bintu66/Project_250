@@ -2,44 +2,41 @@
 <div class="space-y-6">
 
   <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-      <h2 class="text-xl font-bold text-white tracking-tight">Class Routine &amp; Timetable</h2>
-      <p class="text-xs text-slate-400 mt-0.5">Create and manage the weekly class schedule.</p>
-    </div>
+  <div>
+    <h2 class="text-xl font-semibold text-white tracking-tight">Class Routine &amp; Timetable</h2>
+    <p class="text-sm text-slate-400 mt-1">Generate conflict-free weekly schedules across classes and teachers.</p>
   </div>
 
   {{if .Error}}
-  <div class="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-medium flex items-center gap-2">
+  <div class="p-3 rounded-md bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-medium">
     {{.Error}}
   </div>
   {{end}}
 
   {{if .Success}}
-  <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium flex items-center gap-2">
+  <div class="p-3 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
     {{.Success}}
   </div>
   {{end}}
 
-  <!-- Controls Bar: Class Selection + Auto-Generator Trigger -->
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+  <!-- Controls Bar -->
+  <div class="bg-slate-950 border border-slate-800 rounded-lg p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
     <form method="GET" action="/timetable" class="flex items-center gap-3">
-      <label class="text-xs font-semibold text-slate-400 shrink-0">Class / Grade:</label>
+      <label class="text-xs font-medium text-slate-400 shrink-0">Class / Grade:</label>
       <select name="class" onchange="this.form.submit()"
-        class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs font-semibold focus:outline-none focus:border-brand-500">
+        class="px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs font-medium focus:outline-none focus:border-brand-500">
         {{range .Classes}}
           <option value="{{.}}" {{if eq . $.SelectedClass}}selected{{end}}>Grade {{.}}</option>
         {{end}}
       </select>
-      <noscript><button type="submit" class="px-3 py-1.5 bg-slate-800 text-white text-xs rounded-lg">View</button></noscript>
+      <noscript><button type="submit" class="px-3 py-1.5 bg-slate-800 text-white text-xs rounded-md">View</button></noscript>
     </form>
 
-    <div class="flex items-center gap-2">
-      <!-- Clear Schedule -->
+    <div class="flex items-center gap-3">
       {{if .HasSchedule}}
       <form method="POST" action="/timetable/clear" onsubmit="return confirm('Clear all scheduled periods for Grade {{.SelectedClass}}?');">
         <input type="hidden" name="class" value="{{.SelectedClass}}">
-        <button type="submit" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-red-400 border border-slate-800 rounded-xl text-xs font-semibold transition">
+        <button type="submit" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-red-400 border border-slate-700 rounded-md text-xs font-medium transition">
           Clear Schedule
         </button>
       </form>
@@ -47,7 +44,7 @@
 
       <form method="POST" action="/timetable/generate">
         <input type="hidden" name="class" value="{{.SelectedClass}}">
-        <button type="submit" class="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shadow-md flex items-center gap-2 transition">
+        <button type="submit" class="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-md text-xs font-medium transition">
           Auto-Generate Schedule
         </button>
       </form>
@@ -55,53 +52,51 @@
   </div>
 
   <!-- Weekly Timetable Grid -->
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+  <div class="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
     <div class="p-4 border-b border-slate-800 flex items-center justify-between">
-      <span class="text-xs font-semibold text-slate-300">
-        Weekly Routine for <span class="text-brand-400 font-bold">Grade {{.SelectedClass}}</span>
+      <span class="text-xs font-semibold text-white">
+        Weekly Routine for Grade {{.SelectedClass}}
       </span>
-      <span class="text-[11px] text-slate-400 font-medium">5 Periods / Day (Mon-Fri)</span>
+      <span class="text-xs text-slate-400">5 periods / day (Mon-Fri)</span>
     </div>
 
     <div class="overflow-x-auto">
       <table class="w-full text-left text-xs border-collapse">
-        <thead class="bg-slate-900/80 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+        <thead class="bg-slate-900/70 text-slate-400 font-medium border-b border-slate-800">
           <tr>
-            <th class="py-3 px-4 w-28 bg-slate-900">Day</th>
+            <th class="py-3 px-4 w-24 bg-slate-900">Day</th>
             {{range .StandardPeriods}}
-            <th class="py-3 px-4 border-l border-slate-800/80">
-              <span class="block text-white font-bold">Period {{.PeriodNo}}</span>
-              <span class="block text-[10px] text-slate-500 font-normal lowercase">{{.StartTime}} - {{.EndTime}}</span>
+            <th class="py-3 px-4 border-l border-slate-800">
+              <span class="block text-white font-semibold">Period {{.PeriodNo}}</span>
+              <span class="block text-xs text-slate-500 font-normal tabular-nums">{{.StartTime}} - {{.EndTime}}</span>
             </th>
             {{end}}
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-800/60 text-slate-300 font-medium">
+        <tbody class="divide-y divide-slate-800/70 text-slate-300">
           {{range $day := .WeekDays}}
           <tr class="hover:bg-slate-900/30 transition">
-            <td class="py-4 px-4 bg-slate-900/60 font-bold text-white border-r border-slate-800 font-mono text-xs">
+            <td class="py-4 px-4 bg-slate-900/50 font-semibold text-white border-r border-slate-800 font-mono">
               {{$day}}
             </td>
             {{range $p := $.StandardPeriods}}
               {{$slot := index (index $.Grid $day) $p.PeriodNo}}
-              <td class="py-3 px-4 border-l border-slate-800/60 align-top">
+              <td class="py-3 px-4 border-l border-slate-800 align-top">
                 {{if $slot.Subject}}
-                <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800/80 shadow-sm space-y-1">
-                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold inline-block
-                    {{if eq $slot.Subject "Mathematics"}}bg-indigo-500/10 text-indigo-400 border border-indigo-500/20
-                    {{else if eq $slot.Subject "Physics"}}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20
-                    {{else if eq $slot.Subject "English"}}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
-                    {{else if eq $slot.Subject "Science"}}bg-purple-500/10 text-purple-400 border border-purple-500/20
-                    {{else}}bg-slate-800 text-slate-300 border border-slate-700{{end}}">
+                <div class="p-2.5 rounded-md bg-slate-900 border border-slate-800 space-y-1">
+                  <span class="font-semibold text-xs block
+                    {{if eq $slot.Subject "Mathematics"}}text-sky-400
+                    {{else if eq $slot.Subject "Physics"}}text-cyan-400
+                    {{else if eq $slot.Subject "English"}}text-emerald-400
+                    {{else if eq $slot.Subject "Science"}}text-amber-400
+                    {{else}}text-slate-200{{end}}">
                     {{$slot.Subject}}
                   </span>
-                  <p class="text-[11px] text-slate-400 truncate flex items-center gap-1">
-                    <span>👤</span> {{$slot.TeacherName}}
-                  </p>
+                  <p class="text-xs text-slate-400 truncate">{{$slot.TeacherName}}</p>
                 </div>
                 {{else}}
-                <div class="h-14 flex items-center justify-center text-slate-600 text-[11px] italic">
-                  Free / Open
+                <div class="h-12 flex items-center text-slate-600 text-xs">
+                  Free
                 </div>
                 {{end}}
               </td>
@@ -113,12 +108,9 @@
     </div>
   </div>
 
-  <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-400 flex items-start gap-3">
-    <div>
-      <span class="font-bold text-slate-200">Scheduling:</span>
-      The generator checks teacher conflicts, rotates through available teachers, and avoids assigning the same subject twice in a row when possible.
-    </div>
-  </div>
+  <p class="text-xs text-slate-400">
+    <strong class="text-slate-300">Scheduling rules:</strong> Checks teacher conflicts across classes and avoids assigning the same subject back-to-back.
+  </p>
 
 </div>
 {{end}}

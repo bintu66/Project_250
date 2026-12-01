@@ -137,6 +137,19 @@ func RunMigrations() {
 			submitted_at DATETIME,
 			UNIQUE(assignment_id, student_id)
 		)`,
+
+		// 11. Leave Requests (Students & Teachers)
+		`CREATE TABLE IF NOT EXISTS leaves (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			applicant_type TEXT NOT NULL CHECK(applicant_type IN ('student','teacher')),
+			applicant_id INTEGER NOT NULL,
+			start_date DATE NOT NULL,
+			end_date DATE NOT NULL,
+			reason TEXT NOT NULL,
+			status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+			reviewed_by TEXT,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		)`,
 	}
 
 	for _, q := range tables {

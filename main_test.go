@@ -682,3 +682,151 @@ func TestHomeworkAndAssignmentsWorkflow(t *testing.T) {
 		t.Fatalf("expected assignment to be deleted")
 	}
 }
+
+func TestUserManagementAndRoleMiddleware(t *testing.T) {
+	// 1. Create a teacher user via UserCreate
+	form := url.Values{}
+	form.Set("username", "teacher_demo")
+	form.Set("password", "pass1234")
+	form.Set("role", "teacher")
+
+	req := httptest.NewRequest("POST", "/settings/users/create", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	handlers.UserCreate(w, req)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 after user create, got %d", w.Code)
+	}
+
+	var userID int
+	var role string
+	err := db.DB.QueryRow("SELECT id, role FROM users WHERE username = 'teacher_demo'").Scan(&userID, &role)
+	if err != nil || role != "teacher" {
+		t.Fatalf("expected teacher_demo with role teacher, got role=%s err=%v", role, err)
+	}
+
+	// 2. Verify RoleRequired middleware blocks student on admin-only handler
+	protected := middleware.RoleRequired("admin")(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.WriteHeader(http.StatusOK)
+	}))
+
+	studentReq := httptest.NewRequest("POST", "/students/create", nil)
+	studentReq = studentReq.WithContext(
+		middleware.WithTestUser(studentReq.Context(), middleware.UserInfo{ID: 99, Username: "stud", Role: "student"}),
+	)
+	studentW := httptest.NewRecorder()
+	protected.ServeHTTP(studentW, studentReq)
+	if studentW.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 Forbidden for student on admin route, got %d", studentW.Code)
+	}
+
+	// 3. Verify RoleRequired allows admin
+	adminReq := httptest.NewRequest("POST", "/students/create", nil)
+	adminReq = adminReq.WithContext(
+		middleware.WithTestUser(adminReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	adminW := httptest.NewRecorder()
+	protected.ServeHTTP(adminW, adminReq)
+	if adminW.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK for admin on admin route, got %d", adminW.Code)
+	}
+
+	// 4. SettingsPage renders for admin
+	settingsReq := httptest.NewRequest("GET", "/settings", nil)
+	settingsReq = settingsReq.WithContext(
+		middleware.WithTestUser(settingsReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	settingsW := httptest.NewRecorder()
+	handlers.SettingsPage(settingsW, settingsReq)
+	if settingsW.Code != http.StatusOK || !strings.Contains(settingsW.Body.String(), "teacher_demo") {
+		t.Fatalf("expected settings page to list teacher_demo, got status %d", settingsW.Code)
+	}
+}
+
+func TestLeaveWorkflowAndExcusedSync(t *testing.T) {
+	// 1. Find an existing student
+	var studentID int
+	err := db.DB.QueryRow("SELECT id FROM students LIMIT 1").Scan(&studentID)
+	if err != nil {
+		t.Fatalf("expected a student in DB for leave test: %v", err)
+	}
+
+	// 2. Submit a 2-day student leave request
+	form := url.Values{}
+	form.Set("applicant", fmt.Sprintf("student:%d", studentID))
+	form.Set("start_date", "2026-11-10")
+	form.Set("end_date", "2026-11-11")
+	form.Set("reason", "Medical checkup")
+
+	applyReq := httptest.NewRequest("POST", "/leaves/apply", strings.NewReader(form.Encode()))
+	applyReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	applyW := httptest.NewRecorder()
+	handlers.LeaveApply(applyW, applyReq)
+	if applyW.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 after leave apply, got %d", applyW.Code)
+	}
+
+	var leaveID int
+	err = db.DB.QueryRow(
+		"SELECT id FROM leaves WHERE applicant_type = 'student' AND applicant_id = ? AND reason = 'Medical checkup' ORDER BY id DESC LIMIT 1",
+		studentID,
+	).Scan(&leaveID)
+	if err != nil {
+		t.Fatalf("failed to find created leave request: %v", err)
+	}
+
+	// 3. Approve the leave request
+	revForm := url.Values{}
+	revForm.Set("id", fmt.Sprintf("%d", leaveID))
+	revForm.Set("decision", "approved")
+
+	revReq := httptest.NewRequest("POST", "/leaves/review", strings.NewReader(revForm.Encode()))
+	revReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	revReq = revReq.WithContext(
+		middleware.WithTestUser(revReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	revW := httptest.NewRecorder()
+	handlers.LeaveReview(revW, revReq)
+	if revW.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 after leave review, got %d", revW.Code)
+	}
+
+	// 4. Verify attendance for 2026-11-10 and 2026-11-11 was auto-marked 'excused'
+	for _, d := range []string{"2026-11-10", "2026-11-11"} {
+		var status string
+		err = db.DB.QueryRow("SELECT status FROM attendance WHERE student_id = ? AND date = ?", studentID, d).Scan(&status)
+		if err != nil || status != "excused" {
+			t.Fatalf("expected attendance on %s to be 'excused', got %q (err: %v)", d, status, err)
+		}
+	}
+
+	// 5. Verify LeavesPage renders the approved request
+	pageReq := httptest.NewRequest("GET", "/leaves", nil)
+	pageReq = pageReq.WithContext(
+		middleware.WithTestUser(pageReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	pageW := httptest.NewRecorder()
+	handlers.LeavesPage(pageW, pageReq)
+	if pageW.Code != http.StatusOK || !strings.Contains(pageW.Body.String(), "Medical checkup") {
+		t.Fatalf("expected leaves page to render approved request, got status %d", pageW.Code)
+	}
+}
+
+func TestSeedDemoData(t *testing.T) {
+	// Since previous tests already created students, SeedDemoData should safely skip
+	if db.SeedDemoData() {
+		t.Fatalf("expected SeedDemoData to skip when students already exist")
+	}
+
+	// Clear students and verify SeedDemoData populates cleanly
+	_, _ = db.DB.Exec("DELETE FROM students")
+	if !db.SeedDemoData() {
+		t.Fatalf("expected SeedDemoData to return true on empty students table")
+	}
+
+	var count int
+	_ = db.DB.QueryRow("SELECT COUNT(*) FROM students").Scan(&count)
+	if count < 5 {
+		t.Fatalf("expected at least 5 seeded students, got %d", count)
+	}
+}

@@ -2,19 +2,17 @@
 <div class="space-y-6">
 
   <!-- Header -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-      <h2 class="text-xl font-bold text-white tracking-tight">Manual Attendance Sheet</h2>
-      <p class="text-xs text-slate-400 mt-0.5">Mark daily roll-call attendance by class and date.</p>
-    </div>
+  <div>
+    <h2 class="text-xl font-semibold text-white tracking-tight">Manual Attendance Sheet</h2>
+    <p class="text-sm text-slate-400 mt-1">Record daily roll-call attendance by class and date.</p>
   </div>
 
-  <!-- Filter Bar: Class & Date Selection -->
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 shadow-sm">
+  <!-- Filter Bar -->
+  <div class="bg-slate-950 border border-slate-800 rounded-lg p-4">
     <form method="GET" action="/attendance" class="flex flex-wrap items-end gap-4">
       <div>
-        <label class="block text-xs font-semibold text-slate-400 mb-1">Select Class / Grade</label>
-        <select name="class" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+        <label class="block text-xs font-medium text-slate-400 mb-1">Class / Grade</label>
+        <select name="class" class="px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
           {{if not .Classes}}
             <option value="">No classes yet</option>
           {{end}}
@@ -25,34 +23,34 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold text-slate-400 mb-1">Attendance Date</label>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Attendance Date</label>
         <input type="date" name="date" value="{{.SelectedDate}}"
-          class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+          class="px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
       </div>
 
-      <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold border border-slate-700 transition">
-        Filter Sheet
+      <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 rounded-md text-xs font-medium border border-slate-700 transition">
+        Load Sheet
       </button>
     </form>
   </div>
 
-  <!-- Metric Summary Cards for the Selected Day -->
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-    <div class="p-4 rounded-xl bg-slate-950 border border-slate-800">
-      <p class="text-[11px] font-semibold text-slate-400 uppercase">Total Students</p>
-      <p class="text-2xl font-bold text-white mt-1">{{.TotalStudents}}</p>
+  <!-- Stat Banner for Selected Day -->
+  <div class="bg-slate-950 border border-slate-800 rounded-lg grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-800">
+    <div class="p-4">
+      <p class="text-xs font-medium text-slate-400">Total Students</p>
+      <p class="text-2xl font-semibold text-white mt-1 tabular-nums">{{.TotalStudents}}</p>
     </div>
-    <div class="p-4 rounded-xl bg-slate-950 border border-emerald-500/20 bg-emerald-500/5">
-      <p class="text-[11px] font-semibold text-emerald-400 uppercase">Present</p>
-      <p class="text-2xl font-bold text-emerald-400 mt-1">{{.PresentCount}}</p>
+    <div class="p-4">
+      <p class="text-xs font-medium text-slate-400">Present</p>
+      <p class="text-2xl font-semibold text-emerald-400 mt-1 tabular-nums">{{.PresentCount}}</p>
     </div>
-    <div class="p-4 rounded-xl bg-slate-950 border border-red-500/20 bg-red-500/5">
-      <p class="text-[11px] font-semibold text-red-400 uppercase">Absent</p>
-      <p class="text-2xl font-bold text-red-400 mt-1">{{.AbsentCount}}</p>
+    <div class="p-4">
+      <p class="text-xs font-medium text-slate-400">Absent</p>
+      <p class="text-2xl font-semibold text-red-400 mt-1 tabular-nums">{{.AbsentCount}}</p>
     </div>
-    <div class="p-4 rounded-xl bg-slate-950 border border-amber-500/20 bg-amber-500/5">
-      <p class="text-[11px] font-semibold text-amber-400 uppercase">Late</p>
-      <p class="text-2xl font-bold text-amber-400 mt-1">{{.LateCount}}</p>
+    <div class="p-4">
+      <p class="text-xs font-medium text-slate-400">Late</p>
+      <p class="text-2xl font-semibold text-amber-400 mt-1 tabular-nums">{{.LateCount}}</p>
     </div>
   </div>
 
@@ -62,56 +60,52 @@
     <input type="hidden" name="class" value="{{.SelectedClass}}">
     <input type="hidden" name="date" value="{{.SelectedDate}}">
 
-    <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+    <div class="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
-        <span class="text-xs font-semibold text-slate-300">
-          Showing Class {{.SelectedClass}} ({{.TotalStudents}} enrolled)
+        <span class="text-xs font-medium text-slate-300 tabular-nums">
+          Class {{.SelectedClass}} &middot; {{.TotalStudents}} enrolled
         </span>
-        <button type="submit" class="px-5 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shadow-md transition">
+        <button type="submit" class="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-md text-xs font-medium transition">
           Save Attendance
         </button>
       </div>
 
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs">
-          <thead class="bg-slate-900/80 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+          <thead class="bg-slate-900/70 text-slate-400 font-medium border-b border-slate-800">
             <tr>
               <th class="py-3 px-4">Roll</th>
               <th class="py-3 px-4">Student</th>
               <th class="py-3 px-4">Sec</th>
-              <th class="py-3 px-4 text-center">Status Selection</th>
+              <th class="py-3 px-4">Status</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-800/60 text-slate-300">
+          <tbody class="divide-y divide-slate-800/70 text-slate-300">
             {{range .Items}}
             <tr class="hover:bg-slate-900/40 transition">
-              <td class="py-3 px-4 font-mono font-medium text-brand-400">{{.RollNo}}</td>
-              <td class="py-3 px-4 font-semibold text-white">{{.Name}}</td>
-              <td class="py-3 px-4">{{.Section}}</td>
+              <td class="py-3 px-4 font-mono text-slate-400">{{.RollNo}}</td>
+              <td class="py-3 px-4 font-medium text-white">{{.Name}}</td>
+              <td class="py-3 px-4 text-slate-400">{{.Section}}</td>
               <td class="py-3 px-4">
-                <div class="flex items-center justify-center gap-4">
-                  <label class="flex items-center gap-1.5 cursor-pointer text-emerald-400 hover:text-emerald-300">
+                <div class="flex flex-wrap items-center gap-4">
+                  <label class="flex items-center gap-1.5 cursor-pointer text-emerald-400">
                     <input type="radio" name="status_{{.StudentID}}" value="present"
-                      {{if or (eq .Status "present") (eq .Status "unmarked")}}checked{{end}}
-                      class="text-emerald-500 focus:ring-emerald-500">
+                      {{if or (eq .Status "present") (eq .Status "unmarked")}}checked{{end}}>
                     <span>Present</span>
                   </label>
-                  <label class="flex items-center gap-1.5 cursor-pointer text-red-400 hover:text-red-300">
+                  <label class="flex items-center gap-1.5 cursor-pointer text-red-400">
                     <input type="radio" name="status_{{.StudentID}}" value="absent"
-                      {{if eq .Status "absent"}}checked{{end}}
-                      class="text-red-500 focus:ring-red-500">
+                      {{if eq .Status "absent"}}checked{{end}}>
                     <span>Absent</span>
                   </label>
-                  <label class="flex items-center gap-1.5 cursor-pointer text-amber-400 hover:text-amber-300">
+                  <label class="flex items-center gap-1.5 cursor-pointer text-amber-400">
                     <input type="radio" name="status_{{.StudentID}}" value="late"
-                      {{if eq .Status "late"}}checked{{end}}
-                      class="text-amber-500 focus:ring-amber-500">
+                      {{if eq .Status "late"}}checked{{end}}>
                     <span>Late</span>
                   </label>
-                  <label class="flex items-center gap-1.5 cursor-pointer text-slate-400 hover:text-slate-300">
+                  <label class="flex items-center gap-1.5 cursor-pointer text-slate-400">
                     <input type="radio" name="status_{{.StudentID}}" value="excused"
-                      {{if eq .Status "excused"}}checked{{end}}
-                      class="text-slate-500 focus:ring-slate-500">
+                      {{if eq .Status "excused"}}checked{{end}}>
                     <span>Excused</span>
                   </label>
                 </div>
@@ -121,48 +115,42 @@
           </tbody>
         </table>
       </div>
-
-      <div class="p-4 border-t border-slate-800 text-right">
-        <button type="submit" class="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-xl text-xs font-semibold shadow-md transition">
-          Save All Attendance Records
-        </button>
-      </div>
     </div>
   </form>
   {{else}}
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl p-12 text-center text-slate-500">
-    <p>Please select a valid class above or enroll students into this class first.</p>
+  <div class="bg-slate-950 border border-slate-800 rounded-lg p-6 text-sm text-slate-400">
+    Select a class above or enroll students into this class first.
   </div>
   {{end}}
 
   <!-- Class Attendance Summary -->
-  <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+  <div class="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
     <div class="p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
       <div>
         <h3 class="text-sm font-semibold text-white">Class Attendance Summary</h3>
-        <p class="text-xs text-slate-400 mt-1">Review attendance trends for each student over a selected period.</p>
+        <p class="text-xs text-slate-400 mt-1">Attendance totals per student over the selected date range.</p>
       </div>
       <form method="GET" action="/attendance" class="flex flex-wrap items-end gap-3">
         <input type="hidden" name="class" value="{{.SelectedClass}}">
         <div>
-          <label class="block text-[11px] font-semibold text-slate-400 mb-1">From</label>
+          <label class="block text-xs font-medium text-slate-400 mb-1">From</label>
           <input type="date" name="start_date" value="{{.SummaryStart}}"
-            class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+            class="px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
         </div>
         <div>
-          <label class="block text-[11px] font-semibold text-slate-400 mb-1">To</label>
+          <label class="block text-xs font-medium text-slate-400 mb-1">To</label>
           <input type="date" name="end_date" value="{{.SummaryEnd}}"
-            class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
+            class="px-3 py-2 rounded-md bg-slate-900 border border-slate-800 text-white text-xs focus:outline-none focus:border-brand-500">
         </div>
         <input type="hidden" name="date" value="{{.SelectedDate}}">
-        <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold border border-slate-700 transition">
+        <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-slate-200 rounded-md text-xs font-medium border border-slate-700 transition">
           Update Summary
         </button>
       </form>
     </div>
 
     {{if .Summary}}
-    <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap gap-x-5 gap-y-2 text-[11px] font-semibold">
+    <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium tabular-nums">
       <span class="text-emerald-400">Present: {{.SummaryPresent}}</span>
       <span class="text-red-400">Absent: {{.SummaryAbsent}}</span>
       <span class="text-amber-400">Late: {{.SummaryLate}}</span>
@@ -170,34 +158,34 @@
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-left text-xs">
-        <thead class="bg-slate-900/80 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+        <thead class="bg-slate-900/70 text-slate-400 font-medium border-b border-slate-800">
           <tr>
             <th class="py-3 px-4">Roll</th>
             <th class="py-3 px-4">Student</th>
-            <th class="py-3 px-4">Present</th>
-            <th class="py-3 px-4">Absent</th>
-            <th class="py-3 px-4">Late</th>
-            <th class="py-3 px-4">Excused</th>
+            <th class="py-3 px-4 text-right">Present</th>
+            <th class="py-3 px-4 text-right">Absent</th>
+            <th class="py-3 px-4 text-right">Late</th>
+            <th class="py-3 px-4 text-right">Excused</th>
             <th class="py-3 px-4 text-right">Rate</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-800/60 text-slate-300">
+        <tbody class="divide-y divide-slate-800/70 text-slate-300">
           {{range .Summary}}
           <tr class="hover:bg-slate-900/40 transition">
-            <td class="py-3 px-4 font-mono font-medium text-brand-400">{{.RollNo}}</td>
-            <td class="py-3 px-4 font-semibold text-white">{{.Name}}</td>
-            <td class="py-3 px-4 text-emerald-400">{{.Present}}</td>
-            <td class="py-3 px-4 text-red-400">{{.Absent}}</td>
-            <td class="py-3 px-4 text-amber-400">{{.Late}}</td>
-            <td class="py-3 px-4 text-slate-400">{{.Excused}}</td>
-            <td class="py-3 px-4 text-right font-semibold text-white">{{.Rate}}%</td>
+            <td class="py-3 px-4 font-mono text-slate-400">{{.RollNo}}</td>
+            <td class="py-3 px-4 font-medium text-white">{{.Name}}</td>
+            <td class="py-3 px-4 text-right tabular-nums text-emerald-400">{{.Present}}</td>
+            <td class="py-3 px-4 text-right tabular-nums text-red-400">{{.Absent}}</td>
+            <td class="py-3 px-4 text-right tabular-nums text-amber-400">{{.Late}}</td>
+            <td class="py-3 px-4 text-right tabular-nums text-slate-400">{{.Excused}}</td>
+            <td class="py-3 px-4 text-right tabular-nums font-semibold text-white">{{.Rate}}%</td>
           </tr>
           {{end}}
         </tbody>
       </table>
     </div>
     {{else}}
-    <p class="p-8 text-center text-sm text-slate-500">No students or attendance records found for this class.</p>
+    <p class="p-6 text-sm text-slate-400">No students or attendance records found for this class.</p>
     {{end}}
   </div>
 
