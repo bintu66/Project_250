@@ -23,7 +23,8 @@
     </form>
   </div>
 
-  <!-- Create Assignment Form -->
+  <!-- Create Assignment Form (Staff Only) -->
+  {{if or (eq .User.Role "admin") (eq .User.Role "teacher")}}
   <div class="bg-slate-950 border border-slate-800 rounded-lg p-5">
     <h3 class="text-sm font-semibold text-white mb-4">Assign New Coursework</h3>
     <form method="POST" action="/homework/create" class="space-y-4">
@@ -75,6 +76,7 @@
       </div>
     </form>
   </div>
+  {{end}}
 
   <!-- Assignments Directory -->
   <div class="space-y-4">
@@ -127,12 +129,14 @@
               Review &amp; Grade Submissions &rarr;
             </a>
 
+            {{if or (eq $.User.Role "admin") (eq $.User.Role "teacher")}}
             <form method="POST" action="/homework/delete" onsubmit="return confirm('Delete this assignment?');">
               <input type="hidden" name="id" value="{{.ID}}">
               <button type="submit" class="text-slate-400 hover:text-red-400 font-medium transition">
                 Delete
               </button>
             </form>
+            {{end}}
           </div>
         </div>
         {{end}}

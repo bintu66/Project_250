@@ -7,7 +7,8 @@
     <p class="text-sm text-slate-400 mt-1">Publish school circulars and generate shareable links for parents.</p>
   </div>
 
-  <!-- Publish Notice Form -->
+  <!-- Publish Notice Form (Admin Only) -->
+  {{if eq .User.Role "admin"}}
   <div class="bg-slate-950 border border-slate-800 rounded-lg p-5">
     <h3 class="text-sm font-semibold text-white mb-4">Post Announcement</h3>
     <form method="POST" action="/notices/create" class="space-y-4">
@@ -43,6 +44,7 @@
       </div>
     </form>
   </div>
+  {{end}}
 
   <!-- Published Circulars -->
   <div class="space-y-4">
@@ -74,12 +76,14 @@
               <span class="text-slate-500">(No login needed)</span>
             </div>
 
+            {{if eq $.User.Role "admin"}}
             <form method="POST" action="/notices/delete" onsubmit="return confirm('Delete this announcement?');">
               <input type="hidden" name="id" value="{{.ID}}">
               <button type="submit" class="text-slate-400 hover:text-red-400 font-medium transition">
                 Delete
               </button>
             </form>
+            {{end}}
           </div>
         </div>
         {{end}}

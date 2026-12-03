@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"net/http"
 	"school-monitor/db"
 	"school-monitor/middleware"
@@ -61,6 +60,18 @@ func Dashboard(w http.ResponseWriter, r *http.Request) {
 
 	profiles, _ := services.EvaluateAllStudents(db.DB)
 
+	// If a student is logged in with a linked student ID, only show their own academic record
+	if user.Role == "student" && user.RefID > 0 {
+		var own []services.StudentRiskProfile
+		for _, p := range profiles {
+			if p.StudentID == user.RefID {
+				own = append(own, p)
+				break
+			}
+		}
+		profiles = own
+	}
+
 	var criticalCount, warningCount int
 	for _, p := range profiles {
 		if p.Status == "Critical" {
@@ -70,7 +81,10 @@ func Dashboard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	absenceAlerts, _ := services.FindAbsenceAlerts(db.DB)
+	var absenceAlerts []services.AbsenceAlert
+	if user.Role == "admin" || user.Role == "teacher" {
+		absenceAlerts, _ = services.FindAbsenceAlerts(db.DB)
+	}
 
 	data := map[string]interface{}{
 		"User":               user,
@@ -89,6 +103,5 @@ func Dashboard(w http.ResponseWriter, r *http.Request) {
 		"HasTrend":           len(trendLabels) > 0,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/dashboard.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/dashboard.html", data)
 }

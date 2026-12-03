@@ -1,56 +1,85 @@
 package handlers
 
 import (
-	"fmt"
-	"html/template"
 	"net/http"
 	"school-monitor/db"
+	"school-monitor/middleware"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
-// LoginPage shows the login form.
+// LoginPage shows the role-aware login form (Student, Teacher, Administration).
 func LoginPage(w http.ResponseWriter, r *http.Request) {
-	tmpl := template.Must(template.ParseFiles("templates/login.html"))
-	tmpl.Execute(w, nil)
+	renderStandalone(w, "templates/login.html", map[string]string{
+		"SelectedRole": "admin",
+	})
 }
 
-// LoginPost handles the form submission — checks username/password against DB.
+// LoginPost verifies username, password (bcrypt), and selected role tab, then issues an HS256 JWT cookie.
 func LoginPost(w http.ResponseWriter, r *http.Request) {
 	username := r.FormValue("username")
 	password := r.FormValue("password")
+	expectedRole := r.FormValue("expected_role")
 
-	var id int
-	var hash string
+	selectedTab := expectedRole
+	if selectedTab == "" {
+		selectedTab = "admin"
+	}
+
+	var id, refID int
+	var hash, role string
 	err := db.DB.QueryRow(
-		"SELECT id, password_hash FROM users WHERE username = ?", username,
-	).Scan(&id, &hash)
+		"SELECT id, password_hash, role, COALESCE(ref_id, 0) FROM users WHERE username = ?", username,
+	).Scan(&id, &hash, &role, &refID)
 
 	if err != nil {
-		// User not found
-		tmpl := template.Must(template.ParseFiles("templates/login.html"))
-		tmpl.Execute(w, map[string]string{"Error": "Invalid username or password"})
+		renderStandalone(w, "templates/login.html", map[string]string{
+			"Error":        "Invalid username or password",
+			"SelectedRole": selectedTab,
+		})
 		return
 	}
 
-	// Compare the typed password against the stored bcrypt hash
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
-		tmpl := template.Must(template.ParseFiles("templates/login.html"))
-		tmpl.Execute(w, map[string]string{"Error": "Invalid username or password"})
+		renderStandalone(w, "templates/login.html", map[string]string{
+			"Error":        "Invalid username or password",
+			"SelectedRole": selectedTab,
+		})
 		return
 	}
 
-	// Login success — set a cookie with the user ID
+	if expectedRole != "" && role != expectedRole {
+		renderStandalone(w, "templates/login.html", map[string]string{
+			"Error":        "This account belongs to '" + role + "'. Please select the matching portal tab.",
+			"SelectedRole": selectedTab,
+		})
+		return
+	}
+
+	token, err := middleware.CreateJWT(middleware.UserInfo{
+		ID:       id,
+		Username: username,
+		Role:     role,
+		RefID:    refID,
+	}, 24*time.Hour)
+	if err != nil {
+		http.Error(w, "Failed to issue session token", http.StatusInternalServerError)
+		return
+	}
+
 	http.SetCookie(w, &http.Cookie{
 		Name:     "session_user",
-		Value:    fmt.Sprintf("%d", id),
+		Value:    token,
 		Path:     "/",
+		MaxAge:   86400,
 		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
 	})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-// Logout clears the session cookie and sends the user back to login.
+// Logout clears the JWT session cookie and sends the user back to login.
 func Logout(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: "session_user", MaxAge: -1, Path: "/"})
 	http.Redirect(w, r, "/login", http.StatusSeeOther)

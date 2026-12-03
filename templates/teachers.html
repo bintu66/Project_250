@@ -7,7 +7,20 @@
     <p class="text-sm text-slate-400 mt-1">Manage teachers, subject assignments, and contact details.</p>
   </div>
 
-  <!-- Add Teacher Form -->
+  {{if .Error}}
+  <div class="p-3 rounded-md bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-medium">
+    {{.Error}}
+  </div>
+  {{end}}
+
+  {{if .Success}}
+  <div class="p-3 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
+    {{.Success}}
+  </div>
+  {{end}}
+
+  <!-- Add Teacher Form (Admin Only) -->
+  {{if eq .User.Role "admin"}}
   <div class="bg-slate-950 border border-slate-800 rounded-lg p-5">
     <h3 class="text-sm font-semibold text-white mb-4">Add Faculty Member</h3>
     <form method="POST" action="/teachers/create" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -39,6 +52,7 @@
       </div>
     </form>
   </div>
+  {{end}}
 
   <!-- Teachers Table -->
   <div class="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
@@ -50,6 +64,9 @@
             <th class="py-3 px-4">Subject</th>
             <th class="py-3 px-4">Email</th>
             <th class="py-3 px-4">Phone</th>
+            {{if eq .User.Role "admin"}}
+            <th class="py-3 px-4 text-right">Action</th>
+            {{end}}
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-800/70 text-slate-300">
@@ -62,11 +79,21 @@
               </td>
               <td class="py-3 px-4 text-slate-400 font-mono">{{.Email}}</td>
               <td class="py-3 px-4 text-slate-400 tabular-nums">{{if .Phone}}{{.Phone}}{{else}}—{{end}}</td>
+              {{if eq $.User.Role "admin"}}
+              <td class="py-3 px-4 text-right">
+                <form method="POST" action="/teachers/delete" class="inline" onsubmit="return confirm('Remove teacher {{.Name}}?');">
+                  <input type="hidden" name="id" value="{{.ID}}">
+                  <button type="submit" class="text-red-400 hover:text-red-300 font-medium text-xs px-2 py-1 rounded hover:bg-red-500/10 transition">
+                    Delete
+                  </button>
+                </form>
+              </td>
+              {{end}}
             </tr>
             {{end}}
           {{else}}
             <tr>
-              <td colspan="4" class="py-6 px-4 text-slate-400">
+              <td colspan="5" class="py-6 px-4 text-slate-400">
                 No faculty registered yet. Add a teacher using the form above.
               </td>
             </tr>

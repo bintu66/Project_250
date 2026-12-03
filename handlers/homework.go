@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"html/template"
 	"net/http"
 	"strconv"
 	"time"
@@ -94,8 +93,7 @@ func HomeworkPage(w http.ResponseWriter, r *http.Request) {
 		"Today":        today,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/homework.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/homework.html", data)
 }
 
 // HomeworkCreate creates a new assignment for an entire class.
@@ -209,8 +207,7 @@ func HomeworkDetail(w http.ResponseWriter, r *http.Request) {
 		"Submissions": submissions,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/homework_detail.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/homework_detail.html", data)
 }
 
 // HomeworkSubmit records or updates a student's submission.

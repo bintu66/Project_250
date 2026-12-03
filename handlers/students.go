@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/csv"
-	"html/template"
 	"net/http"
 	"school-monitor/db"
 	"school-monitor/middleware"
@@ -30,8 +29,7 @@ func StudentsPage(w http.ResponseWriter, r *http.Request) {
 		"Search":    search,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/students.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/students.html", data)
 }
 
 // StudentsExport downloads the current directory view as a CSV file.
@@ -139,6 +137,32 @@ func StudentCreate(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Failed to create student: "+err.Error(), http.StatusBadRequest)
 			return
 		}
+	}
+
+	http.Redirect(w, r, "/students", http.StatusSeeOther)
+}
+
+// StudentUpdate updates an existing student's name, class, section, or parent phone.
+func StudentUpdate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Redirect(w, r, "/students", http.StatusSeeOther)
+		return
+	}
+
+	id := r.FormValue("id")
+	name := strings.TrimSpace(r.FormValue("name"))
+	class := strings.TrimSpace(r.FormValue("class"))
+	section := strings.TrimSpace(r.FormValue("section"))
+	parentPhone := strings.TrimSpace(r.FormValue("parent_phone"))
+
+	if id != "" && name != "" && class != "" {
+		if section == "" {
+			section = "A"
+		}
+		_, _ = db.DB.Exec(
+			"UPDATE students SET name = ?, class = ?, section = ?, parent_phone = ? WHERE id = ?",
+			name, class, section, parentPhone, id,
+		)
 	}
 
 	http.Redirect(w, r, "/students", http.StatusSeeOther)

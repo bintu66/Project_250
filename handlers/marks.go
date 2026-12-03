@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"fmt"
-	"html/template"
 	"net/http"
 	"school-monitor/db"
 	"school-monitor/middleware"
@@ -107,8 +106,7 @@ func MarksPage(w http.ResponseWriter, r *http.Request) {
 		"Items":           items,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/marks_entry.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/marks_entry.html", data)
 }
 
 // MarksSave saves bulk score submissions for an exam.
@@ -140,7 +138,7 @@ func MarksSave(w http.ResponseWriter, r *http.Request) {
 			studentID, err := strconv.Atoi(studentIDStr)
 			score, errScore := strconv.ParseFloat(values[0], 64)
 
-			if err == nil && errScore == nil {
+			if err == nil && errScore == nil && score >= 0 && score <= 100 {
 				// Delete existing mark record for this student + subject + exam
 				_, _ = tx.Exec("DELETE FROM marks WHERE student_id = ? AND subject = ? AND exam_type = ?", studentID, subject, examType)
 				// Insert new score
@@ -226,6 +224,5 @@ func ReportCardPage(w http.ResponseWriter, r *http.Request) {
 		"Card":      card,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/report_card.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/report_card.html", data)
 }

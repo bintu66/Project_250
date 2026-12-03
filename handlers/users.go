@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"html/template"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -45,8 +44,7 @@ func SettingsPage(w http.ResponseWriter, r *http.Request) {
 		"Error":     r.URL.Query().Get("err"),
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/settings.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/settings.html", data)
 }
 
 // ChangePassword updates the currently logged-in user's password.

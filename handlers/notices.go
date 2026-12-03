@@ -3,7 +3,6 @@ package handlers
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"html/template"
 	"net/http"
 	"school-monitor/db"
 	"school-monitor/middleware"
@@ -58,8 +57,7 @@ func NoticesPage(w http.ResponseWriter, r *http.Request) {
 		"Classes":   classes,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/notices.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/notices.html", data)
 }
 
 // NoticeCreate creates and broadcasts a new circular with an auto-generated parent share link.
@@ -122,6 +120,5 @@ func ParentPortal(w http.ResponseWriter, r *http.Request) {
 		"Notice": notice,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/parent_portal.html"))
-	tmpl.Execute(w, data)
+	renderStandalone(w, "templates/parent_portal.html", data)
 }

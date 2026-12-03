@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"html/template"
 	"net/http"
 	"time"
 
@@ -87,8 +86,7 @@ func CameraAttendancePage(w http.ResponseWriter, r *http.Request) {
 		"CameraMarkedCount": cameraMarkedCount,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/attendance_camera.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/attendance_camera.html", data)
 }
 
 // CameraRegisterFace stores a student's webcam visual signature in students.face_token.
@@ -188,8 +186,7 @@ func BiometricAttendancePage(w http.ResponseWriter, r *http.Request) {
 		"BiometricMarkedCount": biometricMarkedCount,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/attendance_biometric.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/attendance_biometric.html", data)
 }
 
 // BiometricRegisterCred saves a WebAuthn credential ID for a student.

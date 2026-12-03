@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"html/template"
 	"net/http"
 	"school-monitor/db"
 	"school-monitor/middleware"
@@ -58,8 +57,7 @@ func TimetablePage(w http.ResponseWriter, r *http.Request) {
 		"Success":         r.URL.Query().Get("success"),
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/timetable.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/timetable.html", data)
 }
 
 // TimetableGenerate creates a schedule for the selected class.

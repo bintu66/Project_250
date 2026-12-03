@@ -14,6 +14,7 @@ import (
 	"school-monitor/services"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gorilla/mux"
 )
@@ -744,11 +745,18 @@ func TestUserManagementAndRoleMiddleware(t *testing.T) {
 }
 
 func TestLeaveWorkflowAndExcusedSync(t *testing.T) {
-	// 1. Find an existing student
+	// 1. Ensure a student exists
 	var studentID int
 	err := db.DB.QueryRow("SELECT id FROM students LIMIT 1").Scan(&studentID)
 	if err != nil {
-		t.Fatalf("expected a student in DB for leave test: %v", err)
+		res, insertErr := db.DB.Exec(
+			"INSERT INTO students (roll_no, name, class, section) VALUES ('10-LV1', 'Leave Tester', '10', 'A')",
+		)
+		if insertErr != nil {
+			t.Fatalf("failed to create test student for leave test: %v", insertErr)
+		}
+		id64, _ := res.LastInsertId()
+		studentID = int(id64)
 	}
 
 	// 2. Submit a 2-day student leave request
@@ -835,7 +843,14 @@ func TestCameraAndBiometricAttendance(t *testing.T) {
 	var studentID int
 	err := db.DB.QueryRow("SELECT id FROM students LIMIT 1").Scan(&studentID)
 	if err != nil {
-		t.Fatalf("expected seeded student in DB: %v", err)
+		res, insertErr := db.DB.Exec(
+			"INSERT INTO students (roll_no, name, class, section) VALUES ('10-CB1', 'Camera Tester', '10', 'A')",
+		)
+		if insertErr != nil {
+			t.Fatalf("failed to create test student: %v", insertErr)
+		}
+		id64, _ := res.LastInsertId()
+		studentID = int(id64)
 	}
 
 	// 1. Render Camera Attendance Page
@@ -911,5 +926,195 @@ func TestCameraAndBiometricAttendance(t *testing.T) {
 	err = db.DB.QueryRow("SELECT status, method FROM attendance WHERE student_id = ? AND date = '2026-12-04'", studentID).Scan(&status, &method)
 	if err != nil || status != "present" || method != "biometric" {
 		t.Fatalf("expected present/biometric in DB, got %s/%s (err: %v)", status, method, err)
+	}
+}
+
+func TestJWTSessionToken(t *testing.T) {
+	token, err := middleware.CreateJWT(middleware.UserInfo{
+		ID:       1,
+		Username: "admin",
+		Role:     "admin",
+		RefID:    0,
+	}, time.Hour)
+	if err != nil {
+		t.Fatalf("failed to create JWT: %v", err)
+	}
+
+	// Must have standard 3-part JWT format: header.payload.signature
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		t.Fatalf("expected 3 JWT parts, got %d", len(parts))
+	}
+
+	user, ok := middleware.VerifyJWT(token)
+	if !ok || user.ID != 1 || user.Username != "admin" || user.Role != "admin" {
+		t.Fatalf("expected valid admin claims from JWT, got %+v ok=%v", user, ok)
+	}
+
+	// Raw unsigned value must be rejected
+	if _, ok := middleware.VerifyJWT("1"); ok {
+		t.Fatalf("expected raw unsigned token to be rejected")
+	}
+
+	// Tampered payload with original signature must be rejected
+	tampered := parts[0] + ".eyJzdWIiOjJ9." + parts[2]
+	if _, ok := middleware.VerifyJWT(tampered); ok {
+		t.Fatalf("expected tampered JWT payload to be rejected")
+	}
+
+	// Expired JWT must be rejected
+	expired, _ := middleware.CreateJWT(middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}, -time.Minute)
+	if _, ok := middleware.VerifyJWT(expired); ok {
+		t.Fatalf("expected expired JWT to be rejected")
+	}
+
+	// RequireLogin accepts valid JWT via session_user cookie and Authorization: Bearer header
+	protected := middleware.RequireLogin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u := middleware.GetUser(r)
+		if u.Username != "admin" {
+			t.Fatalf("expected admin in context, got %s", u.Username)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	cookieReq := httptest.NewRequest("GET", "/", nil)
+	cookieReq.AddCookie(&http.Cookie{Name: "session_user", Value: token})
+	cookieW := httptest.NewRecorder()
+	protected.ServeHTTP(cookieW, cookieReq)
+	if cookieW.Code != http.StatusOK {
+		t.Fatalf("expected 200 with valid JWT cookie, got %d", cookieW.Code)
+	}
+
+	bearerReq := httptest.NewRequest("GET", "/", nil)
+	bearerReq.Header.Set("Authorization", "Bearer "+token)
+	bearerW := httptest.NewRecorder()
+	protected.ServeHTTP(bearerW, bearerReq)
+	if bearerW.Code != http.StatusOK {
+		t.Fatalf("expected 200 with valid Authorization Bearer JWT, got %d", bearerW.Code)
+	}
+
+	// Invalid cookie redirects to /login
+	badReq := httptest.NewRequest("GET", "/", nil)
+	badReq.AddCookie(&http.Cookie{Name: "session_user", Value: "1"})
+	badW := httptest.NewRecorder()
+	protected.ServeHTTP(badW, badReq)
+	if badW.Code != http.StatusSeeOther || badW.Header().Get("Location") != "/login" {
+		t.Fatalf("expected redirect to /login for invalid JWT, got %d", badW.Code)
+	}
+}
+
+func TestStudentUpdateAndTeacherDelete(t *testing.T) {
+	// 1. Insert student and update it
+	res, err := db.DB.Exec("INSERT INTO students (roll_no, name, class, section, parent_phone) VALUES ('9-UPD1', 'Old Name', '9', 'A', '0170000')")
+	if err != nil {
+		t.Fatalf("failed to insert test student: %v", err)
+	}
+	sid, _ := res.LastInsertId()
+
+	updForm := url.Values{}
+	updForm.Set("id", fmt.Sprintf("%d", sid))
+	updForm.Set("name", "Updated Name")
+	updForm.Set("class", "10")
+	updForm.Set("section", "B")
+	updForm.Set("parent_phone", "0189999")
+
+	updReq := httptest.NewRequest("POST", "/students/update", strings.NewReader(updForm.Encode()))
+	updReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	updW := httptest.NewRecorder()
+	handlers.StudentUpdate(updW, updReq)
+
+	var newName, newClass, newSec string
+	_ = db.DB.QueryRow("SELECT name, class, section FROM students WHERE id = ?", sid).Scan(&newName, &newClass, &newSec)
+	if newName != "Updated Name" || newClass != "10" || newSec != "B" {
+		t.Fatalf("expected updated student fields, got %s %s-%s", newName, newClass, newSec)
+	}
+
+	// 2. Duplicate teacher email surfaces ?err= instead of silent redirect
+	tForm := url.Values{}
+	tForm.Set("name", "Prof. Unique")
+	tForm.Set("email", "unique-test@schoolos.edu")
+	tForm.Set("subject", "Chemistry")
+
+	tReq1 := httptest.NewRequest("POST", "/teachers/create", strings.NewReader(tForm.Encode()))
+	tReq1.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	tW1 := httptest.NewRecorder()
+	handlers.TeacherCreate(tW1, tReq1)
+
+	tReq2 := httptest.NewRequest("POST", "/teachers/create", strings.NewReader(tForm.Encode()))
+	tReq2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	tW2 := httptest.NewRecorder()
+	handlers.TeacherCreate(tW2, tReq2)
+	if !strings.Contains(tW2.Header().Get("Location"), "err=") {
+		t.Fatalf("expected ?err= redirect on duplicate teacher email, got %s", tW2.Header().Get("Location"))
+	}
+
+	// 3. Delete teacher
+	var tid int
+	_ = db.DB.QueryRow("SELECT id FROM teachers WHERE email = 'unique-test@schoolos.edu'").Scan(&tid)
+	delForm := url.Values{}
+	delForm.Set("id", fmt.Sprintf("%d", tid))
+	delReq := httptest.NewRequest("POST", "/teachers/delete", strings.NewReader(delForm.Encode()))
+	delReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	delW := httptest.NewRecorder()
+	handlers.TeacherDelete(delW, delReq)
+
+	var tCount int
+	_ = db.DB.QueryRow("SELECT COUNT(*) FROM teachers WHERE id = ?", tid).Scan(&tCount)
+	if tCount != 0 {
+		t.Fatalf("expected teacher to be deleted")
+	}
+}
+
+func TestMarksRangeValidation(t *testing.T) {
+	var sid int
+	_ = db.DB.QueryRow("SELECT id FROM students LIMIT 1").Scan(&sid)
+
+	form := url.Values{}
+	form.Set("class", "10")
+	form.Set("subject", "ValidationTest")
+	form.Set("exam", "quiz")
+	form.Set(fmt.Sprintf("score_%d", sid), "150") // invalid > 100
+
+	req := httptest.NewRequest("POST", "/marks/save", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	handlers.MarksSave(w, req)
+
+	var count int
+	_ = db.DB.QueryRow("SELECT COUNT(*) FROM marks WHERE student_id = ? AND subject = 'ValidationTest'", sid).Scan(&count)
+	if count != 0 {
+		t.Fatalf("expected out-of-range mark 150 to be rejected, found %d rows", count)
+	}
+}
+
+func TestRoleTabLoginValidation(t *testing.T) {
+	// 1. Admin credentials submitted on the "student" tab must be rejected
+	badForm := url.Values{}
+	badForm.Set("username", "admin")
+	badForm.Set("password", "admin123")
+	badForm.Set("expected_role", "student")
+
+	badReq := httptest.NewRequest("POST", "/login", strings.NewReader(badForm.Encode()))
+	badReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	badW := httptest.NewRecorder()
+	handlers.LoginPost(badW, badReq)
+
+	if badW.Code != http.StatusOK || !strings.Contains(badW.Body.String(), "belongs to") {
+		t.Fatalf("expected role mismatch error page, got status %d", badW.Code)
+	}
+
+	// 2. Admin credentials submitted on the "admin" tab must succeed
+	goodForm := url.Values{}
+	goodForm.Set("username", "admin")
+	goodForm.Set("password", "admin123")
+	goodForm.Set("expected_role", "admin")
+
+	goodReq := httptest.NewRequest("POST", "/login", strings.NewReader(goodForm.Encode()))
+	goodReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	goodW := httptest.NewRecorder()
+	handlers.LoginPost(goodW, goodReq)
+
+	if goodW.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect on matching role tab, got %d", goodW.Code)
 	}
 }

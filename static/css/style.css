@@ -1,1 +1,234 @@
-/* Custom styles placeholder. */
+body {
+  font-family: 'Inter', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell-control {
+  width: 2.25rem;
+  height: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: 1px solid rgb(51 65 85);
+  border-radius: 0.5rem;
+  color: rgb(203 213 225);
+  background: rgb(15 23 42 / 70%);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.shell-control:hover {
+  border-color: rgb(100 116 139);
+  color: white;
+  background: rgb(30 41 59);
+}
+
+.shell-control:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.shell-control svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.theme-icon-moon {
+  display: none;
+}
+
+.app-sidebar {
+  width: 15rem;
+  transition: width 220ms ease, transform 220ms ease;
+  overflow: hidden;
+}
+
+html[data-sidebar-collapsed="true"] .app-sidebar {
+  width: 0;
+  border-right-width: 0;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+html[data-theme="light"] body.app-shell {
+  color: #0f172a;
+  background-color: #f1f5f9;
+}
+
+html[data-theme="light"] body.app-shell [class~="bg-slate-950"] {
+  background-color: #ffffff;
+}
+
+html[data-theme="light"] body.app-shell [class~="bg-slate-950/60"] {
+  background-color: rgb(255 255 255 / 92%);
+}
+
+html[data-theme="light"] body.app-shell [class~="bg-slate-50"] {
+  background-color: #f1f5f9;
+}
+
+html[data-theme="light"] body.app-shell [class~="bg-slate-900"] {
+  background-color: #f8fafc;
+}
+
+html[data-theme="light"] body.app-shell [class~="bg-slate-900/50"] {
+  background-color: rgb(226 232 240 / 55%);
+}
+
+html[data-theme="light"] body.app-shell [class~="bg-slate-900/70"] {
+  background-color: #f1f5f9;
+}
+
+html[data-theme="light"] body.app-shell [class~="bg-slate-900/40"] {
+  background-color: rgb(226 232 240 / 55%);
+}
+
+html[data-theme="light"] body.app-shell [class~="bg-slate-800"] {
+  background-color: #e2e8f0;
+}
+
+html[data-theme="light"] body.app-shell [class~="text-slate-700"] {
+  color: #334155;
+}
+
+html[data-theme="light"] body.app-shell [class~="text-white"] {
+  color: #0f172a;
+}
+
+html[data-theme="light"] body.app-shell [class~="text-slate-100"] {
+  color: #0f172a;
+}
+
+html[data-theme="light"] body.app-shell [class~="text-slate-200"] {
+  color: #1e293b;
+}
+
+html[data-theme="light"] body.app-shell [class~="text-slate-300"] {
+  color: #334155;
+}
+
+html[data-theme="light"] body.app-shell [class~="text-slate-400"] {
+  color: #475569;
+}
+
+html[data-theme="light"] body.app-shell [class~="border-slate-200"],
+html[data-theme="light"] body.app-shell [class~="border-slate-300"] {
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] body.app-shell [class~="text-slate-500"] {
+  color: #64748b;
+}
+
+html[data-theme="light"] body.app-shell [class~="border-slate-800"],
+html[data-theme="light"] body.app-shell [class~="border-slate-700"] {
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] body.app-shell [class~="divide-slate-800"] > :not(:last-child),
+html[data-theme="light"] body.app-shell [class~="divide-slate-800/70"] > :not(:last-child) {
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] body.app-shell [class~="hover:bg-slate-900"]:hover,
+html[data-theme="light"] body.app-shell [class~="hover:bg-slate-900/40"]:hover {
+  background-color: #e2e8f0;
+}
+
+html[data-theme="light"] body.app-shell [class~="hover:bg-slate-800"]:hover {
+  background-color: #cbd5e1;
+}
+
+html[data-theme="light"] body.app-shell [class~="hover:bg-slate-700"]:hover,
+html[data-theme="light"] body.app-shell [class~="hover:bg-slate-900/30"]:hover {
+  background-color: #cbd5e1;
+}
+
+html[data-theme="light"] body.app-shell [class~="hover:text-white"]:hover {
+  color: #0f172a;
+}
+
+html[data-theme="light"] body.app-shell [class~="placeholder-slate-500"]::placeholder {
+  color: #64748b;
+}
+
+html[data-theme="light"] body.app-shell [class~="bg-brand-500"][class~="text-white"],
+html[data-theme="light"] body.app-shell [class~="bg-brand-600"][class~="text-white"] {
+  color: #ffffff;
+}
+
+html[data-theme="light"] .shell-control {
+  color: #475569;
+  border-color: #cbd5e1;
+  background: #ffffff;
+}
+
+html[data-theme="light"] .shell-control:hover {
+  color: #0f172a;
+  border-color: #94a3b8;
+  background: #f1f5f9;
+}
+
+html[data-theme="light"] .theme-icon-sun {
+  display: none;
+}
+
+html[data-theme="light"] .theme-icon-moon {
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .app-sidebar {
+    position: fixed;
+    z-index: 40;
+    inset: 0 auto 0 0;
+    width: min(16rem, 85vw);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 24%);
+  }
+
+  html[data-sidebar-collapsed="true"] .app-sidebar {
+    width: min(16rem, 85vw);
+    transform: translateX(-105%);
+  }
+
+  html[data-sidebar-collapsed="false"] .app-sidebar {
+    transform: translateX(0);
+  }
+
+  html[data-sidebar-collapsed="false"] .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    z-index: 30;
+    inset: 0;
+    background: rgb(2 6 23 / 55%);
+    animation: backdrop-in 160ms ease-out;
+  }
+
+  @keyframes backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+  }
+}

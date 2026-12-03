@@ -1,8 +1,8 @@
 package handlers
 
 import (
-	"html/template"
 	"net/http"
+	"net/url"
 	"school-monitor/db"
 	"school-monitor/middleware"
 	"school-monitor/models"
@@ -31,13 +31,14 @@ func TeachersPage(w http.ResponseWriter, r *http.Request) {
 		"User":      user,
 		"PageTitle": "Faculty & Staff",
 		"Teachers":  teachers,
+		"Error":     r.URL.Query().Get("err"),
+		"Success":   r.URL.Query().Get("msg"),
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/teachers.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/teachers.html", data)
 }
 
-// TeacherCreate handles adding a new teacher.
+// TeacherCreate handles adding a new teacher and surfaces duplicate email errors.
 func TeacherCreate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Redirect(w, r, "/teachers", http.StatusSeeOther)
@@ -49,9 +50,34 @@ func TeacherCreate(w http.ResponseWriter, r *http.Request) {
 	phone := r.FormValue("phone")
 	subject := r.FormValue("subject")
 
-	if name != "" && email != "" && subject != "" {
-		db.DB.Exec("INSERT INTO teachers (name, email, phone, subject) VALUES (?, ?, ?, ?)", name, email, phone, subject)
+	if name == "" || email == "" || subject == "" {
+		http.Redirect(w, r, "/teachers?err="+url.QueryEscape("Name, email, and subject are required."), http.StatusSeeOther)
+		return
 	}
 
-	http.Redirect(w, r, "/teachers", http.StatusSeeOther)
+	if _, err := db.DB.Exec(
+		"INSERT INTO teachers (name, email, phone, subject) VALUES (?, ?, ?, ?)",
+		name, email, phone, subject,
+	); err != nil {
+		http.Redirect(w, r, "/teachers?err="+url.QueryEscape("Could not add teacher (email may already exist)."), http.StatusSeeOther)
+		return
+	}
+
+	http.Redirect(w, r, "/teachers?msg="+url.QueryEscape("Teacher added."), http.StatusSeeOther)
+}
+
+// TeacherDelete removes a teacher by ID (clearing any timetable references first).
+func TeacherDelete(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Redirect(w, r, "/teachers", http.StatusSeeOther)
+		return
+	}
+
+	id := r.FormValue("id")
+	if id != "" {
+		_, _ = db.DB.Exec("UPDATE timetable SET teacher_id = NULL WHERE teacher_id = ?", id)
+		_, _ = db.DB.Exec("DELETE FROM teachers WHERE id = ?", id)
+	}
+
+	http.Redirect(w, r, "/teachers?msg="+url.QueryEscape("Teacher removed."), http.StatusSeeOther)
 }

@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"fmt"
-	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
@@ -101,8 +100,7 @@ func LeavesPage(w http.ResponseWriter, r *http.Request) {
 		"Today":         time.Now().Format("2006-01-02"),
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/leaves.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/leaves.html", data)
 }
 
 // LeaveApply records a new student or teacher leave request.

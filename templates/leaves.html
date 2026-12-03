@@ -119,22 +119,26 @@
               </td>
               <td class="py-3 px-4 text-right">
                 {{if eq .Status "pending"}}
-                <div class="inline-flex items-center gap-2">
-                  <form method="POST" action="/leaves/review" class="inline">
-                    <input type="hidden" name="id" value="{{.ID}}">
-                    <input type="hidden" name="decision" value="approved">
-                    <button type="submit" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-medium transition">
-                      Approve
-                    </button>
-                  </form>
-                  <form method="POST" action="/leaves/review" class="inline">
-                    <input type="hidden" name="id" value="{{.ID}}">
-                    <input type="hidden" name="decision" value="rejected">
-                    <button type="submit" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-red-400 rounded text-xs font-medium transition">
-                      Reject
-                    </button>
-                  </form>
-                </div>
+                  {{if or (eq $.User.Role "admin") (eq $.User.Role "teacher")}}
+                  <div class="inline-flex items-center gap-2">
+                    <form method="POST" action="/leaves/review" class="inline">
+                      <input type="hidden" name="id" value="{{.ID}}">
+                      <input type="hidden" name="decision" value="approved">
+                      <button type="submit" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-medium transition">
+                        Approve
+                      </button>
+                    </form>
+                    <form method="POST" action="/leaves/review" class="inline">
+                      <input type="hidden" name="id" value="{{.ID}}">
+                      <input type="hidden" name="decision" value="rejected">
+                      <button type="submit" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-red-400 rounded text-xs font-medium transition">
+                        Reject
+                      </button>
+                    </form>
+                  </div>
+                  {{else}}
+                  <span class="text-xs text-slate-500">Awaiting review</span>
+                  {{end}}
                 {{else}}
                 <span class="text-xs text-slate-500">Reviewed</span>
                 {{end}}

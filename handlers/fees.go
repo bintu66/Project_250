@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"fmt"
-	"html/template"
 	"net/http"
 	"school-monitor/db"
 	"school-monitor/middleware"
@@ -46,6 +45,9 @@ func FeesPage(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&f.ID, &f.StudentID, &f.StudentName, &f.RollNo, &f.Class,
 			&f.Title, &f.Amount, &f.PaidAmount, &f.DueDate, &f.Status); err == nil {
 
+			if len(f.DueDate) > 10 {
+				f.DueDate = f.DueDate[:10]
+			}
 			f.DueAmount = f.Amount - f.PaidAmount
 			if f.DueAmount < 0 {
 				f.DueAmount = 0
@@ -85,8 +87,7 @@ func FeesPage(w http.ResponseWriter, r *http.Request) {
 		"DefaultDueDate": time.Now().AddDate(0, 1, 0).Format("2006-01-02"), // 1 month from now
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/fees.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/fees.html", data)
 }
 
 // FeeCreate creates a new fee invoice for a student.
@@ -131,6 +132,7 @@ func FeeRecordPayment(w http.ResponseWriter, r *http.Request) {
 			newPaid := currentPaid + payAmount
 			newStatus := "partial"
 			if newPaid >= currentAmount {
+				newPaid = currentAmount
 				newStatus = "paid"
 			}
 

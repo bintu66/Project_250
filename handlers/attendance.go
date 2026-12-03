@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"fmt"
-	"html/template"
 	"net/http"
 	"school-monitor/db"
 	"school-monitor/middleware"
@@ -170,8 +169,7 @@ func AttendancePage(w http.ResponseWriter, r *http.Request) {
 		"SummaryExcused": summaryExcused,
 	}
 
-	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/attendance_manual.html"))
-	tmpl.ExecuteTemplate(w, "layout", data)
+	renderPage(w, "templates/attendance_manual.html", data)
 }
 
 // AttendanceSave handles the bulk attendance save from the manual attendance form.
