@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -19,13 +20,44 @@ func Dashboard(w http.ResponseWriter, r *http.Request) {
 	db.DB.QueryRow("SELECT COUNT(*) FROM notices").Scan(&noticeCount)
 
 	var todayTotal, todayPresent int
-	_ = db.DB.QueryRow("SELECT COUNT(*), COALESCE(SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END), 0) FROM attendance WHERE date = date('now')").
+	_ = db.DB.QueryRow("SELECT COUNT(*), COALESCE(SUM(CASE WHEN status IN ('present','late','excused') THEN 1 ELSE 0 END), 0) FROM attendance WHERE date = date('now')").
 		Scan(&todayTotal, &todayPresent)
 
 	todayAttendancePct := "—"
 	if todayTotal > 0 {
 		todayAttendancePct = fmt.Sprintf("%.1f%%", (float64(todayPresent)/float64(todayTotal))*100.0)
 	}
+
+	// Build 7-day attendance trend for dashboard chart
+	var trendLabels []string
+	var trendRates []float64
+	trendRows, err := db.DB.Query(`
+		SELECT substr(date, 1, 10) AS d,
+		       COUNT(*) AS total,
+		       COALESCE(SUM(CASE WHEN status IN ('present','late','excused') THEN 1 ELSE 0 END), 0) AS present
+		FROM attendance
+		WHERE date >= date('now', '-6 days')
+		GROUP BY d
+		ORDER BY d ASC
+	`)
+	if err == nil {
+		defer trendRows.Close()
+		for trendRows.Next() {
+			var d string
+			var total, present int
+			if trendRows.Scan(&d, &total, &present) == nil && total > 0 {
+				label := d
+				if len(d) >= 10 {
+					label = d[5:10] // MM-DD
+				}
+				trendLabels = append(trendLabels, label)
+				rate := float64(present) / float64(total) * 100.0
+				trendRates = append(trendRates, float64(int(rate*10))/10.0)
+			}
+		}
+	}
+	labelsJSON, _ := json.Marshal(trendLabels)
+	ratesJSON, _ := json.Marshal(trendRates)
 
 	profiles, _ := services.EvaluateAllStudents(db.DB)
 
@@ -52,6 +84,9 @@ func Dashboard(w http.ResponseWriter, r *http.Request) {
 		"WarningCount":       warningCount,
 		"Profiles":           profiles,
 		"AbsenceAlerts":      absenceAlerts,
+		"TrendLabels":        string(labelsJSON),
+		"TrendRates":         string(ratesJSON),
+		"HasTrend":           len(trendLabels) > 0,
 	}
 
 	tmpl := template.Must(template.ParseFiles("templates/layout.html", "templates/dashboard.html"))

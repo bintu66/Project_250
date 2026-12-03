@@ -44,6 +44,23 @@
     </div>
   </div>
 
+  <!-- 7-Day Attendance Trend Chart -->
+  {{if .HasTrend}}
+  <div class="bg-slate-950 border border-slate-800 rounded-lg p-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+      <div>
+        <h3 class="text-sm font-semibold text-white">7-Day Attendance Trend</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Daily percentage of marked students who were present, late, or excused.</p>
+      </div>
+      <span class="text-xs text-slate-400">Last 7 days</span>
+    </div>
+    <div class="w-full">
+      <canvas id="attendanceTrendChart" data-labels='{{.TrendLabels}}' data-rates='{{.TrendRates}}'></canvas>
+    </div>
+    <script src="/static/js/charts.js"></script>
+  </div>
+  {{end}}
+
   <!-- Consecutive Absence Alerts -->
   {{if .AbsenceAlerts}}
   <div class="bg-slate-950 border border-red-500/30 rounded-lg p-5 space-y-3">

@@ -830,3 +830,86 @@ func TestSeedDemoData(t *testing.T) {
 		t.Fatalf("expected at least 5 seeded students, got %d", count)
 	}
 }
+
+func TestCameraAndBiometricAttendance(t *testing.T) {
+	var studentID int
+	err := db.DB.QueryRow("SELECT id FROM students LIMIT 1").Scan(&studentID)
+	if err != nil {
+		t.Fatalf("expected seeded student in DB: %v", err)
+	}
+
+	// 1. Render Camera Attendance Page
+	camPageReq := httptest.NewRequest("GET", "/attendance/camera", nil)
+	camPageReq = camPageReq.WithContext(
+		middleware.WithTestUser(camPageReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	camPageW := httptest.NewRecorder()
+	handlers.CameraAttendancePage(camPageW, camPageReq)
+	if camPageW.Code != http.StatusOK || !strings.Contains(camPageW.Body.String(), "Camera Attendance") {
+		t.Fatalf("expected 200 from camera attendance page, got %d", camPageW.Code)
+	}
+
+	// 2. Register Face Signature & Mark Camera Attendance
+	regPayload := fmt.Sprintf(`{"student_id":%d,"face_token":"[0.1,0.2,0.3]"}`, studentID)
+	regReq := httptest.NewRequest("POST", "/attendance/camera/register", strings.NewReader(regPayload))
+	regW := httptest.NewRecorder()
+	handlers.CameraRegisterFace(regW, regReq)
+	if regW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from CameraRegisterFace, got %d", regW.Code)
+	}
+
+	markPayload := fmt.Sprintf(`{"student_id":%d,"date":"2026-12-03"}`, studentID)
+	markReq := httptest.NewRequest("POST", "/attendance/camera/mark", strings.NewReader(markPayload))
+	markW := httptest.NewRecorder()
+	handlers.CameraMarkAttendance(markW, markReq)
+	if markW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from CameraMarkAttendance, got %d", markW.Code)
+	}
+
+	var status, method string
+	err = db.DB.QueryRow("SELECT status, method FROM attendance WHERE student_id = ? AND date = '2026-12-03'", studentID).Scan(&status, &method)
+	if err != nil || status != "present" || method != "camera" {
+		t.Fatalf("expected present/camera in DB, got %s/%s (err: %v)", status, method, err)
+	}
+
+	// 3. Render Biometric Attendance Page
+	bioPageReq := httptest.NewRequest("GET", "/attendance/biometric", nil)
+	bioPageReq = bioPageReq.WithContext(
+		middleware.WithTestUser(bioPageReq.Context(), middleware.UserInfo{ID: 1, Username: "admin", Role: "admin"}),
+	)
+	bioPageW := httptest.NewRecorder()
+	handlers.BiometricAttendancePage(bioPageW, bioPageReq)
+	if bioPageW.Code != http.StatusOK || !strings.Contains(bioPageW.Body.String(), "Biometric Attendance") {
+		t.Fatalf("expected 200 from biometric attendance page, got %d", bioPageW.Code)
+	}
+
+	// 4. Register WebAuthn Credential & Verify Mismatch vs Match
+	bioRegPayload := fmt.Sprintf(`{"student_id":%d,"cred_id":"cred-abc-123"}`, studentID)
+	bioRegReq := httptest.NewRequest("POST", "/attendance/biometric/register", strings.NewReader(bioRegPayload))
+	bioRegW := httptest.NewRecorder()
+	handlers.BiometricRegisterCred(bioRegW, bioRegReq)
+	if bioRegW.Code != http.StatusOK {
+		t.Fatalf("expected 200 from BiometricRegisterCred, got %d", bioRegW.Code)
+	}
+
+	badPayload := fmt.Sprintf(`{"student_id":%d,"cred_id":"wrong-cred","date":"2026-12-04"}`, studentID)
+	badReq := httptest.NewRequest("POST", "/attendance/biometric/mark", strings.NewReader(badPayload))
+	badW := httptest.NewRecorder()
+	handlers.BiometricMarkAttendance(badW, badReq)
+	if badW.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 on credential mismatch, got %d", badW.Code)
+	}
+
+	goodPayload := fmt.Sprintf(`{"student_id":%d,"cred_id":"cred-abc-123","date":"2026-12-04"}`, studentID)
+	goodReq := httptest.NewRequest("POST", "/attendance/biometric/mark", strings.NewReader(goodPayload))
+	goodW := httptest.NewRecorder()
+	handlers.BiometricMarkAttendance(goodW, goodReq)
+	if goodW.Code != http.StatusOK {
+		t.Fatalf("expected 200 on matching biometric credential, got %d", goodW.Code)
+	}
+
+	err = db.DB.QueryRow("SELECT status, method FROM attendance WHERE student_id = ? AND date = '2026-12-04'", studentID).Scan(&status, &method)
+	if err != nil || status != "present" || method != "biometric" {
+		t.Fatalf("expected present/biometric in DB, got %s/%s (err: %v)", status, method, err)
+	}
+}

@@ -1,10 +1,17 @@
 {{define "content"}}
 <div class="space-y-6">
 
-  <!-- Header -->
-  <div>
-    <h2 class="text-xl font-semibold text-white tracking-tight">Manual Attendance Sheet</h2>
-    <p class="text-sm text-slate-400 mt-1">Record daily roll-call attendance by class and date.</p>
+  <!-- Header & Mode Switcher -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h2 class="text-xl font-semibold text-white tracking-tight">Manual Attendance Sheet</h2>
+      <p class="text-sm text-slate-400 mt-1">Record daily roll-call attendance by class and date.</p>
+    </div>
+    <div class="inline-flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-md p-1 text-xs font-medium shrink-0">
+      <a href="/attendance" class="px-3 py-1.5 rounded bg-slate-800 text-white">Manual</a>
+      <a href="/attendance/camera" class="px-3 py-1.5 rounded text-slate-400 hover:text-white transition">Camera</a>
+      <a href="/attendance/biometric" class="px-3 py-1.5 rounded text-slate-400 hover:text-white transition">Biometric</a>
+    </div>
   </div>
 
   <!-- Filter Bar -->
