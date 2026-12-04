@@ -1,16 +1,6 @@
 package models
 
-// User represents a login account.
-// Each user has a role and optionally links to a student or teacher record.
-type User struct {
-	ID           int
-	Username     string
-	PasswordHash string
-	Role         string // "admin", "teacher", "student", "parent"
-	RefID        int    // points to students.id or teachers.id depending on role
-}
-
-// Student is a single student record.
+// Student is one enrolled student.
 type Student struct {
 	ID           int
 	RollNo       string
@@ -18,7 +8,6 @@ type Student struct {
 	Class        string
 	Section      string
 	ParentPhone  string
-	FaceToken    string // stored face descriptor (for camera attendance later)
-	WebAuthnCred string // stored credential ID (for fingerprint later)
-	CreatedAt    string
+	HasFace      bool // camera demo signature enrolled
+	HasBiometric bool // biometric demo credential enrolled
 }

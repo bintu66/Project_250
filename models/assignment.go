@@ -1,31 +1,38 @@
 package models
 
-// Assignment represents a homework task assigned to an entire class.
+// Assignment is a homework task for a whole class.
 type Assignment struct {
-	ID             int    `json:"id"`
-	Title          string `json:"title"`
-	Description    string `json:"description"`
-	Class          string `json:"class"`
-	Subject        string `json:"subject"`
-	DueDate        string `json:"due_date"`
-	CreatedAt      string `json:"created_at"`
-	TotalStudents  int    `json:"total_students"`
-	SubmittedCount int    `json:"submitted_count"`
-	GradedCount    int    `json:"graded_count"`
-	PendingCount   int    `json:"pending_count"`
-	IsOverdue      bool   `json:"is_overdue"`
+	ID          int
+	Title       string
+	Description string
+	Class       string
+	Subject     string
+	DueDate     string
+	ClassSize   int
+	Submitted   int // submitted or graded
+	Graded      int
+
+	// Set only when a student views the list: their own status.
+	MyStatus string // "", "submitted" or "graded"
+	MyGrade  string
 }
 
-// AssignmentSubmission represents a student's submission and teacher's grade for an assignment.
-type AssignmentSubmission struct {
-	ID             int    `json:"id"`
-	AssignmentID   int    `json:"assignment_id"`
-	StudentID      int    `json:"student_id"`
-	StudentName    string `json:"student_name"`
-	StudentRoll    string `json:"student_roll"`
-	SubmissionText string `json:"submission_text"`
-	Status         string `json:"status"` // 'pending', 'submitted', 'graded'
-	Grade          string `json:"grade"`
-	Feedback       string `json:"feedback"`
-	SubmittedAt    string `json:"submitted_at"`
+// Pending is how many students in the class have not submitted.
+func (a Assignment) Pending() int {
+	if a.ClassSize < a.Submitted {
+		return 0
+	}
+	return a.ClassSize - a.Submitted
+}
+
+// Submission is one student's answer to an assignment (Status "" = not submitted).
+type Submission struct {
+	StudentID   int
+	StudentName string
+	RollNo      string
+	Text        string
+	Status      string
+	Grade       string
+	Feedback    string
+	SubmittedAt string
 }

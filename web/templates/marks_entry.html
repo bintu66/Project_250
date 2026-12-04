@@ -1,0 +1,57 @@
+{{define "content"}}
+<div class="page-head">
+  <div><h2>Marks</h2><p>Enter or correct scores for a whole class at once. Leave a box empty for "no mark". Nothing is saved if any score is invalid.</p></div>
+</div>
+
+<section class="card">
+  <form method="GET" action="/marks" class="card-body form-grid">
+    <div>
+      <label class="label" for="class">Class</label>
+      <select class="input" id="class" name="class">{{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{else}}<option value="">No classes yet</option>{{end}}</select>
+    </div>
+    <div>
+      <label class="label" for="subject">Subject</label>
+      <select class="input" id="subject" name="subject">{{range .Subjects}}<option value="{{.}}" {{if eq . $.Subject}}selected{{end}}>{{.}}</option>{{else}}<option value="">Add teachers first</option>{{end}}</select>
+    </div>
+    <div>
+      <label class="label" for="exam">Exam</label>
+      <select class="input" id="exam" name="exam">{{range .ExamTypes}}<option value="{{.}}" {{if eq . $.Exam}}selected{{end}}>{{title .}}</option>{{end}}</select>
+    </div>
+    <div><button type="submit" class="btn w-full">Open sheet</button></div>
+  </form>
+</section>
+
+{{if and .Sheet .Subject}}
+<form method="POST" action="/marks/save" class="card">
+  <input type="hidden" name="class" value="{{.Class}}"><input type="hidden" name="subject" value="{{.Subject}}"><input type="hidden" name="exam" value="{{.Exam}}">
+  <div class="card-head">
+    <div><h3>Class {{.Class}} · {{.Subject}} · {{title .Exam}}</h3><p>Pass mark is 40%. Grades update after saving.</p></div>
+    <div class="flex items-end gap-2">
+      <div><label class="label" for="max_score">Out of</label><input class="input" style="width: 6rem" type="number" id="max_score" name="max_score" value="{{.MaxScore}}" min="1" max="1000" step="0.5" required></div>
+      <button type="submit" class="btn btn-primary">Save marks</button>
+    </div>
+  </div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Roll</th><th>Student</th><th>Score</th><th>Grade</th></tr></thead>
+    <tbody>
+    {{range .Sheet}}
+      <tr>
+        <td class="mono">{{.RollNo}}</td>
+        <td class="strong">{{.Name}}</td>
+        <td><input class="input score-input" style="width: 7rem" type="number" name="score_{{.StudentID}}" value="{{if .HasScore}}{{.Score}}{{end}}" min="0" max="{{$.MaxScore}}" step="0.5" aria-label="Score for {{.Name}}"></td>
+        <td>{{if .HasScore}}<span class="badge {{if eq .Grade "F"}}badge-bad{{else if eq .Grade "D" "C"}}badge-warn{{else}}badge-ok{{end}}">{{.Grade}}</span>{{else}}<span class="text-muted">–</span>{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+</form>
+<script>
+  // Keep each box's "max" in step with "Out of", so the browser flags too-high scores.
+  document.getElementById('max_score').addEventListener('input', (e) => {
+    document.querySelectorAll('.score-input').forEach((i) => { i.max = e.target.value; });
+  });
+</script>
+{{else}}
+<section class="card"><p class="empty">Choose a class and subject. Classes come from enrolled students, subjects from teachers.</p></section>
+{{end}}
+{{end}}

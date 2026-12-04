@@ -2,97 +2,115 @@ package handlers
 
 import (
 	"net/http"
+
 	"school-monitor/db"
 	"school-monitor/middleware"
+	"school-monitor/models"
 	"school-monitor/services"
 )
 
-// TimetablePage renders the weekly routine schedule grid.
-func TimetablePage(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUser(r)
-
-	selectedClass := r.URL.Query().Get("class")
-
-	// 1. Fetch available classes
-	rows, err := db.DB.Query("SELECT DISTINCT class FROM students ORDER BY class")
-	var classes []string
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var c string
-			if rows.Scan(&c) == nil {
-				classes = append(classes, c)
-			}
-		}
-	}
-	if len(classes) == 0 {
-		classes = []string{"10", "9", "8"}
-	}
-	if selectedClass == "" && len(classes) > 0 {
-		selectedClass = classes[0]
-	}
-
-	// 2. Fetch the timetable grid
-	grid, _ := services.GetClassScheduleGrid(db.DB, selectedClass)
-
-	// Check if this class has any scheduled periods
-	hasSchedule := false
-	for _, daySlots := range grid {
-		if len(daySlots) > 0 {
-			hasSchedule = true
-			break
-		}
-	}
-
-	data := map[string]interface{}{
-		"User":            user,
-		"PageTitle":       "Academic Timetable Routine",
-		"Classes":         classes,
-		"SelectedClass":   selectedClass,
-		"StandardPeriods": services.StandardPeriods,
-		"WeekDays":        services.WeekDays,
-		"Grid":            grid,
-		"HasSchedule":     hasSchedule,
-		"Error":           r.URL.Query().Get("error"),
-		"Success":         r.URL.Query().Get("success"),
-	}
-
-	renderPage(w, "templates/timetable.html", data)
-}
-
-// TimetableGenerate creates a schedule for the selected class.
-func TimetableGenerate(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/timetable", http.StatusSeeOther)
-		return
-	}
-
-	targetClass := r.FormValue("class")
-	if targetClass == "" {
-		http.Redirect(w, r, "/timetable?error=Please+select+a+class", http.StatusSeeOther)
-		return
-	}
-
-	err := services.GenerateClassTimetable(db.DB, targetClass)
+// TimetablePage shows a class's weekly routine. Students see their own class.
+func (s *Server) TimetablePage(w http.ResponseWriter, r *http.Request) {
+	user := middleware.CurrentUser(r)
+	classes, err := db.Classes()
 	if err != nil {
-		http.Redirect(w, r, "/timetable?class="+targetClass+"&error="+err.Error(), http.StatusSeeOther)
+		s.serverError(w, r, err)
 		return
 	}
+	class := r.URL.Query().Get("class")
+	if user.IsStudent() {
+		student, err := db.StudentByID(user.StudentID)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		class = student.Class
+	}
+	if class == "" && len(classes) > 0 {
+		class = classes[0]
+	}
 
-	http.Redirect(w, r, "/timetable?class="+targetClass+"&success=Timetable+generated+successfully!", http.StatusSeeOther)
+	slots, err := db.ClassTimetable(class)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	// grid[day][period] makes the template a simple table of rows and columns.
+	grid := make(map[string]map[int]models.TimetableSlot)
+	for _, d := range s.Cfg.SchoolDays {
+		grid[d] = make(map[int]models.TimetableSlot)
+	}
+	for _, sl := range slots {
+		if grid[sl.Day] != nil {
+			grid[sl.Day][sl.PeriodNo] = sl
+		}
+	}
+	s.render(w, r, "timetable.html", "Timetable", map[string]any{
+		"Classes": classes, "Class": class, "Days": s.Cfg.SchoolDays, "Periods": services.Periods,
+		"Grid": grid, "HasSchedule": len(slots) > 0, "MyTeacherID": user.TeacherID,
+	})
 }
 
-// TimetableClear removes all scheduled periods for a class.
-func TimetableClear(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/timetable", http.StatusSeeOther)
+// TimetableGenerate builds a clash-free routine for a class (admin only).
+func (s *Server) TimetableGenerate(w http.ResponseWriter, r *http.Request) {
+	class := r.FormValue("class")
+	back := query("/timetable", "class", class)
+	classes, err := db.Classes()
+	if err != nil {
+		s.serverError(w, r, err)
 		return
 	}
-
-	targetClass := r.FormValue("class")
-	if targetClass != "" {
-		_, _ = db.DB.Exec("DELETE FROM timetable WHERE class = ?", targetClass)
+	if !contains(classes, class) {
+		redirectErr(w, r, back, "Choose a class that has students.")
+		return
 	}
+	teachers, err := db.TeacherInfos()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if len(teachers) == 0 {
+		redirectErr(w, r, back, "Add teachers first: the timetable is built from their subjects.")
+		return
+	}
+	busy, err := db.BusyInOtherClasses(class)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	week := services.BuildWeek(class, s.Cfg.SchoolDays, teachers, busy)
+	if err := db.ReplaceClassTimetable(class, week); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	free := 0
+	for _, sl := range week {
+		if sl.TeacherID == 0 {
+			free++
+		}
+	}
+	msg := "Timetable generated with no teacher clashes."
+	if free > 0 {
+		msg += " Some periods are self-study because every teacher was busy then."
+	}
+	redirectMsg(w, r, back, msg)
+}
 
-	http.Redirect(w, r, "/timetable?class="+targetClass, http.StatusSeeOther)
+// TimetableClear deletes a class's routine (admin only).
+func (s *Server) TimetableClear(w http.ResponseWriter, r *http.Request) {
+	class := r.FormValue("class")
+	if err := db.ClearClassTimetable(class); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	redirectMsg(w, r, query("/timetable", "class", class), "Timetable cleared.")
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
 }

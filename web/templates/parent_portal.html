@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>{{.Notice.Title}} · {{.AppName}}</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body data-theme="light" style="margin: 0; min-height: 100vh; background: #f1f5f9; color: #1e293b; font-family: Inter, system-ui, sans-serif; display: flex; justify-content: center; padding: 2rem 1rem;">
+  <main style="max-width: 40rem; width: 100%;">
+    <p style="font-size: .75rem; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 .5rem;">{{.AppName}} · Notice for parents</p>
+    <article style="background: #fff; border: 1px solid #e2e8f0; border-radius: .5rem; padding: 1.5rem;">
+      <h1 style="font-size: 1.25rem; font-weight: 600; color: #0f172a; margin: 0 0 .25rem;">{{.Notice.Title}}</h1>
+      <p style="font-size: .8125rem; color: #475569; margin: 0 0 1.25rem;">Published {{.Notice.CreatedAt}} · {{if eq .Notice.Class "All"}}For all students{{else}}For class {{.Notice.Class}}{{end}}</p>
+      <div style="font-size: .9375rem; line-height: 1.6; white-space: pre-line;">{{.Notice.Content}}</div>
+    </article>
+    <p style="font-size: .75rem; color: #64748b; margin-top: 1rem;">This page was shared with you by the school. Please contact the school office with any questions.</p>
+  </main>
+</body>
+</html>

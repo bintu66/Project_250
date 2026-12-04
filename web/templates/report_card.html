@@ -1,0 +1,67 @@
+{{define "content"}}
+{{if .User.IsStaff}}
+<section class="card no-print">
+  <form method="GET" action="/report-card" class="card-body form-grid">
+    <div style="grid-column: span 2">
+      <label class="label" for="student_id">Student</label>
+      <select class="input" id="student_id" name="student_id" required>
+        <option value="">Choose a student…</option>
+        {{range .Students}}<option value="{{.ID}}" {{if $.Card}}{{if eq .ID $.Card.Student.ID}}selected{{end}}{{end}}>{{.Name}} ({{.RollNo}}, class {{.Class}})</option>{{end}}
+      </select>
+    </div>
+    <div>
+      <label class="label" for="exam">Exam</label>
+      <select class="input" id="exam" name="exam">{{range .ExamTypes}}<option value="{{.}}" {{if eq . $.Exam}}selected{{end}}>{{title .}}</option>{{end}}</select>
+    </div>
+    <div><button type="submit" class="btn w-full">Show report card</button></div>
+  </form>
+</section>
+{{else}}
+<section class="card no-print">
+  <form method="GET" action="/report-card" class="card-body flex items-end gap-2">
+    <div><label class="label" for="exam">Exam</label>
+      <select class="input" id="exam" name="exam">{{range .ExamTypes}}<option value="{{.}}" {{if eq . $.Exam}}selected{{end}}>{{title .}}</option>{{end}}</select></div>
+    <button type="submit" class="btn">Show</button>
+  </form>
+</section>
+{{end}}
+
+{{with .Card}}
+<article class="card">
+  <header class="card-head">
+    <div>
+      <p class="text-xs text-muted uppercase tracking-wide">{{$.AppName}} · Report card · {{title .ExamType}}</p>
+      <h2 class="text-lg font-semibold text-strong mt-1">{{.Student.Name}}</h2>
+      <p>Roll {{.Student.RollNo}} · Class {{.Student.Class}}-{{.Student.Section}}</p>
+    </div>
+    <button type="button" class="btn no-print" onclick="window.print()">Print / save as PDF</button>
+  </header>
+
+  {{if .HasResults}}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Subject</th><th class="num">Score</th><th class="num">Out of</th><th class="num">Percent</th><th>Grade</th><th class="num">GPA</th><th>Result</th></tr></thead>
+    <tbody>
+    {{range .Subjects}}
+      <tr>
+        <td class="strong">{{.Subject}}</td><td class="num">{{.Score}}</td><td class="num">{{.MaxScore}}</td>
+        <td class="num">{{pct .Percent}}%</td><td>{{.Grade}}</td><td class="num">{{printf "%.1f" .GPA}}</td>
+        <td>{{if .Passed}}<span class="badge badge-ok">Pass</span>{{else}}<span class="badge badge-bad">Fail</span>{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  <div class="stats" style="border-top: 1px solid var(--border)">
+    <div class="stat"><p class="k">Total</p><p class="v">{{.TotalScore}} / {{.TotalMax}}</p><p class="s">{{pct .Percent}}%</p></div>
+    <div class="stat"><p class="k">Overall grade</p><p class="v">{{.Grade}}</p><p class="s">GPA {{printf "%.2f" .GPA}} / 4.00</p></div>
+    <div class="stat"><p class="k">Result</p><p class="v {{if .Passed}}text-ok{{else}}text-bad{{end}}">{{if .Passed}}Pass{{else}}Fail{{end}}</p><p class="s">{{if not .Passed}}failed at least one subject{{else}}all subjects ≥ {{$.PassMark}}%{{end}}</p></div>
+    <div class="stat"><p class="k">Attendance</p><p class="v">{{if .HasAttendance}}{{pct .AttendanceRate}}%{{else}}–{{end}}</p><p class="s">whole year so far</p></div>
+  </div>
+  {{else}}
+  <p class="empty">No {{.ExamType}} marks have been entered for this student yet.</p>
+  {{end}}
+  <footer class="card-body text-xs text-muted" style="border-top: 1px solid var(--border)">
+    Grading: A+ ≥ 80, A ≥ 70, B ≥ 60, C ≥ 50, D ≥ 40, F below 40. Failing any subject makes the overall result a fail.
+  </footer>
+</article>
+{{end}}
+{{end}}

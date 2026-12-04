@@ -1,0 +1,55 @@
+{{define "content"}}
+<div class="page-head">
+  <div><h2>Fingerprint check-in <span class="badge badge-warn align-middle">Demo</span></h2>
+    <p>Uses the browser's WebAuthn API, so a laptop fingerprint reader or phone screen lock does the check. The server compares the credential ID the device used with the enrolled one. It does <strong>not</strong> verify the device's cryptographic signature: a production system would (e.g. with the go-webauthn library).</p></div>
+  <nav class="inline-flex gap-1 card p-1 text-xs" aria-label="Attendance mode">
+    <a href="/attendance" class="btn btn-sm">Manual</a>
+    <a href="/attendance/camera" class="btn btn-sm">Camera (demo)</a>
+    <a href="/attendance/biometric" class="btn btn-sm btn-primary">Fingerprint (demo)</a>
+  </nav>
+</div>
+
+<section class="card stats">
+  <div class="stat"><p class="k">Fingerprints enrolled</p><p class="v" id="credCount">{{.CredCount}}</p></div>
+  <div class="stat"><p class="k">Checked in by fingerprint today</p><p class="v" id="markedCount">{{.BiometricMarked}}</p></div>
+</section>
+
+<div class="grid gap-6 lg:grid-cols-2">
+  <section class="card">
+    <div class="card-head"><h3>Check in a student</h3></div>
+    <div class="card-body space-y-4">
+      <div>
+        <label class="label" for="bioStudent">Student</label>
+        <select class="input" id="bioStudent">
+          {{range .Roster}}<option value="{{.ID}}">{{.Name}} ({{.RollNo}}, class {{.Class}})</option>{{end}}
+        </select>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn" id="bioEnrollBtn">Enroll fingerprint</button>
+        <button type="button" class="btn btn-primary" id="bioVerifyBtn">Scan and check in</button>
+      </div>
+      <p class="hint">No fingerprint hardware? The demo falls back to a simulated credential so the flow can still be shown.</p>
+      <div id="bioFeedback" class="alert hidden" role="status"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Today ({{.Today}})</h3></div>
+    <div class="table-wrap" style="max-height: 32rem"><table class="table">
+      <thead><tr><th>Student</th><th>Fingerprint</th><th>Status</th></tr></thead>
+      <tbody>
+      {{range .Roster}}
+        <tr>
+          <td class="strong">{{.Name}}<br><span class="mono">{{.RollNo}} · class {{.Class}}</span></td>
+          <td><span id="enrolled-{{.ID}}" class="badge {{if .WebAuthnCredID}}badge-ok{{else}}badge-muted{{end}}">{{if .WebAuthnCredID}}enrolled{{else}}none{{end}}</span></td>
+          <td><span id="status-{{.ID}}" class="badge {{if eq .TodayStatus "present" "late"}}badge-ok{{else}}badge-muted{{end}}">{{if .TodayStatus}}{{.TodayStatus}}{{if .TodayMethod}} ({{.TodayMethod}}){{end}}{{else}}not marked{{end}}</span></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script id="rosterData" type="application/json">{{.Roster}}</script>
+<script src="/static/js/biometric_auth.js" defer></script>
+{{end}}

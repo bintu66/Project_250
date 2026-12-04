@@ -1,232 +1,252 @@
 package handlers
 
 import (
-	"fmt"
+	"encoding/json"
+	"errors"
 	"net/http"
-	"school-monitor/db"
-	"school-monitor/middleware"
 	"strconv"
 	"strings"
-	"time"
+
+	"school-monitor/db"
+	"school-monitor/models"
 )
 
-type StudentAttendanceItem struct {
-	StudentID int
-	RollNo    string
-	Name      string
-	Class     string
-	Section   string
-	Status    string // "present", "absent", "late", "excused", or ""
-	MarkedAt  string
-}
-
-type AttendanceSummaryItem struct {
-	RollNo  string
-	Name    string
-	Section string
-	Present int
-	Absent  int
-	Late    int
-	Excused int
-	Total   int
-	Rate    string
-}
-
-// AttendancePage displays the manual attendance sheet for a selected class & date.
-func AttendancePage(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUser(r)
-
-	selectedDate := r.URL.Query().Get("date")
-	today := time.Now()
-	if parsedDate, err := time.Parse("2006-01-02", selectedDate); err == nil {
-		today = parsedDate
-	} else {
-		selectedDate = today.Format("2006-01-02")
+// AttendancePage shows the manual roll-call sheet for a class and date,
+// plus a per-student summary over a date range (staff only).
+func (s *Server) AttendancePage(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	classes, err := db.Classes()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	class := q.Get("class")
+	if class == "" && len(classes) > 0 {
+		class = classes[0]
 	}
 
-	selectedClass := r.URL.Query().Get("class")
-	startDate := r.URL.Query().Get("start_date")
-	endDate := r.URL.Query().Get("end_date")
-	if _, err := time.Parse("2006-01-02", endDate); err != nil {
-		endDate = selectedDate
+	date := q.Get("date")
+	day, ok := parseDate(date)
+	if !ok {
+		day, date = s.todayDate(), s.Cfg.Today()
 	}
-	if _, err := time.Parse("2006-01-02", startDate); err != nil {
-		startDate = today.AddDate(0, 0, -29).Format("2006-01-02")
+	from, to := q.Get("from"), q.Get("to")
+	if _, ok := parseDate(to); !ok {
+		to = date
 	}
-	if startDate > endDate {
-		startDate, endDate = endDate, startDate
+	if _, ok := parseDate(from); !ok {
+		from = day.AddDate(0, 0, -29).Format("2006-01-02")
 	}
-
-	// 1. Fetch available classes
-	classRows, err := db.DB.Query("SELECT DISTINCT class FROM students ORDER BY class")
-	var classes []string
-	if err == nil {
-		defer classRows.Close()
-		for classRows.Next() {
-			var c string
-			if classRows.Scan(&c) == nil {
-				classes = append(classes, c)
-			}
-		}
-	}
-	if selectedClass == "" && len(classes) > 0 {
-		selectedClass = classes[0]
+	if from > to {
+		from, to = to, from
 	}
 
-	// 2. Fetch students in the selected class along with their attendance for this date
-	var items []StudentAttendanceItem
-	var presentCount, absentCount, lateCount int
-
-	if selectedClass != "" {
-		query := `
-			SELECT s.id, s.roll_no, s.name, s.class, s.section,
-			       COALESCE(a.status, 'unmarked')
-			FROM students s
-			LEFT JOIN attendance a ON a.student_id = s.id AND a.date = ?
-			WHERE s.class = ?
-			ORDER BY s.roll_no
-		`
-		rows, err := db.DB.Query(query, selectedDate, selectedClass)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var item StudentAttendanceItem
-				if err := rows.Scan(&item.StudentID, &item.RollNo, &item.Name, &item.Class, &item.Section, &item.Status); err == nil {
-					items = append(items, item)
-					switch item.Status {
-					case "present":
-						presentCount++
-					case "absent":
-						absentCount++
-					case "late":
-						lateCount++
-					}
-				}
-			}
-		}
+	sheet, err := db.AttendanceSheet(class, date)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
 	}
-
-	attendanceRate := 0.0
-	if len(items) > 0 {
-		attendanceRate = float64(presentCount) / float64(len(items)) * 100.0
-	}
-
-	var summary []AttendanceSummaryItem
-	var summaryPresent, summaryAbsent, summaryLate, summaryExcused int
-	if selectedClass != "" {
-		rows, err := db.DB.Query(`
-			SELECT s.roll_no, s.name, s.section,
-			       COALESCE(SUM(CASE WHEN a.status = 'present' THEN 1 ELSE 0 END), 0),
-			       COALESCE(SUM(CASE WHEN a.status = 'absent' THEN 1 ELSE 0 END), 0),
-			       COALESCE(SUM(CASE WHEN a.status = 'late' THEN 1 ELSE 0 END), 0),
-			       COALESCE(SUM(CASE WHEN a.status = 'excused' THEN 1 ELSE 0 END), 0)
-			FROM students s
-			LEFT JOIN attendance a
-			  ON a.student_id = s.id AND a.date BETWEEN ? AND ?
-			WHERE s.class = ?
-			GROUP BY s.id, s.roll_no, s.name, s.section
-			ORDER BY s.roll_no
-		`, startDate, endDate, selectedClass)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var item AttendanceSummaryItem
-				if err := rows.Scan(&item.RollNo, &item.Name, &item.Section, &item.Present, &item.Absent, &item.Late, &item.Excused); err == nil {
-					item.Total = item.Present + item.Absent + item.Late + item.Excused
-					rate := 0.0
-					if item.Total > 0 {
-						rate = float64(item.Present) / float64(item.Total) * 100
-					}
-					item.Rate = fmt.Sprintf("%.1f", rate)
-					summary = append(summary, item)
-					summaryPresent += item.Present
-					summaryAbsent += item.Absent
-					summaryLate += item.Late
-					summaryExcused += item.Excused
-				}
-			}
-		}
-	}
-
-	data := map[string]interface{}{
-		"User":           user,
-		"PageTitle":      "Attendance Tracker",
-		"Classes":        classes,
-		"SelectedClass":  selectedClass,
-		"SelectedDate":   selectedDate,
-		"Items":          items,
-		"TotalStudents":  len(items),
-		"PresentCount":   presentCount,
-		"AbsentCount":    absentCount,
-		"LateCount":      lateCount,
-		"AttendanceRate": fmt.Sprintf("%.1f", attendanceRate),
-		"Summary":        summary,
-		"SummaryStart":   startDate,
-		"SummaryEnd":     endDate,
-		"SummaryPresent": summaryPresent,
-		"SummaryAbsent":  summaryAbsent,
-		"SummaryLate":    summaryLate,
-		"SummaryExcused": summaryExcused,
-	}
-
-	renderPage(w, "templates/attendance_manual.html", data)
-}
-
-// AttendanceSave handles the bulk attendance save from the manual attendance form.
-func AttendanceSave(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/attendance", http.StatusSeeOther)
+	summary, err := db.AttendanceSummary(class, from, to)
+	if err != nil {
+		s.serverError(w, r, err)
 		return
 	}
 
+	counts := map[string]int{}
+	for _, row := range sheet {
+		counts[row.Status]++
+	}
+	s.render(w, r, "attendance_manual.html", "Attendance", map[string]any{
+		"Classes": classes, "Class": class, "Date": date, "From": from, "To": to,
+		"Sheet": sheet, "Summary": summary, "Counts": counts,
+		"IsFuture":    date > s.Cfg.Today(),
+		"IsSchoolDay": s.Cfg.IsSchoolDay(day),
+	})
+}
+
+// AttendanceSave stores the whole sheet at once (staff only).
+func (s *Server) AttendanceSave(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "Invalid form data", http.StatusBadRequest)
+		redirectErr(w, r, "/attendance", "The form could not be read.")
+		return
+	}
+	class, date := r.FormValue("class"), r.FormValue("date")
+	back := query("/attendance", "class", class, "date", date)
+
+	if _, ok := parseDate(date); !ok {
+		redirectErr(w, r, "/attendance", "Choose a valid date.")
+		return
+	}
+	if date > s.Cfg.Today() {
+		redirectErr(w, r, back, "Attendance cannot be recorded for a future date.")
 		return
 	}
 
-	date := r.FormValue("date")
-	class := r.FormValue("class")
-
-	if date == "" {
-		date = time.Now().Format("2006-01-02")
-	}
-
-	// Begin a transaction for atomic bulk insert/update
-	tx, err := db.DB.Begin()
-	if err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
-		return
-	}
-	defer tx.Rollback()
-
-	stmt, err := tx.Prepare(`
-		INSERT INTO attendance (student_id, date, status, method, marked_at)
-		VALUES (?, ?, ?, 'manual', CURRENT_TIMESTAMP)
-		ON CONFLICT(student_id, date) DO UPDATE SET
-			status = excluded.status,
-			method = 'manual',
-			marked_at = CURRENT_TIMESTAMP
-	`)
-	if err != nil {
-		http.Error(w, "Database prepare error", http.StatusInternalServerError)
-		return
-	}
-	defer stmt.Close()
-
+	statuses := make(map[int]string)
 	for key, values := range r.Form {
-		if strings.HasPrefix(key, "status_") && len(values) > 0 {
-			studentIDStr := strings.TrimPrefix(key, "status_")
-			studentID, err := strconv.Atoi(studentIDStr)
-			if err == nil && values[0] != "" {
-				_, _ = stmt.Exec(studentID, date, values[0])
-			}
+		idText, isStatus := strings.CutPrefix(key, "status_")
+		if !isStatus {
+			continue
+		}
+		id, ok := positiveInt(idText)
+		if !ok || len(values) != 1 || !models.IsValidAttendanceStatus(values[0]) {
+			redirectErr(w, r, back, "The sheet contained an invalid status; nothing was saved.")
+			return
+		}
+		statuses[id] = values[0]
+	}
+	if len(statuses) == 0 {
+		redirectErr(w, r, back, "Mark at least one student.")
+		return
+	}
+	if err := db.SaveAttendance(date, "manual", statuses); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	redirectMsg(w, r, back, "Attendance saved for "+strconv.Itoa(len(statuses))+" students.")
+}
+
+// ---------- Camera and biometric (demo modes, staff only) ----------
+
+// CameraPage shows the webcam check-in demo.
+func (s *Server) CameraPage(w http.ResponseWriter, r *http.Request) {
+	s.attendanceModePage(w, r, "attendance_camera.html", "Camera Attendance (demo)")
+}
+
+// BiometricPage shows the fingerprint (WebAuthn) check-in demo.
+func (s *Server) BiometricPage(w http.ResponseWriter, r *http.Request) {
+	s.attendanceModePage(w, r, "attendance_biometric.html", "Biometric Attendance (demo)")
+}
+
+func (s *Server) attendanceModePage(w http.ResponseWriter, r *http.Request, page, title string) {
+	roster, err := db.Roster(s.Cfg.Today())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	faces, creds, camera, bio := 0, 0, 0, 0
+	for _, e := range roster {
+		if e.FaceSignature != "" {
+			faces++
+		}
+		if e.WebAuthnCredID != "" {
+			creds++
+		}
+		if e.TodayMethod == "camera" {
+			camera++
+		}
+		if e.TodayMethod == "biometric" {
+			bio++
 		}
 	}
+	// Roster is passed as a Go value: html/template turns it into safe JSON inside
+	// the <script type="application/json"> block (the old code double-encoded it,
+	// which broke both pages).
+	s.render(w, r, page, title, map[string]any{
+		"Roster": roster, "FaceCount": faces, "CredCount": creds,
+		"CameraMarked": camera, "BiometricMarked": bio,
+	})
+}
 
-	if err := tx.Commit(); err != nil {
-		http.Error(w, "Failed to commit attendance", http.StatusInternalServerError)
+// apiResponse is the JSON shape returned to the camera/biometric scripts.
+type apiResponse struct {
+	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	Student string `json:"student,omitempty"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, v apiResponse) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+// readJSON decodes a small JSON body (at most 64 KB) into v.
+func readJSON(r *http.Request, v any) error {
+	r.Body = http.MaxBytesReader(nil, r.Body, 64<<10)
+	return json.NewDecoder(r.Body).Decode(v)
+}
+
+// EnrollFace stores a student's camera signature.
+func (s *Server) EnrollFace(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		StudentID int       `json:"student_id"`
+		Signature []float64 `json:"signature"`
+	}
+	if err := readJSON(r, &body); err != nil || body.StudentID <= 0 || len(body.Signature) != 256 {
+		writeJSON(w, http.StatusBadRequest, apiResponse{Error: "Choose a student and capture a frame first."})
 		return
 	}
+	sig, _ := json.Marshal(body.Signature)
+	if err := db.SetFaceSignature(body.StudentID, string(sig)); errors.Is(err, db.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, apiResponse{Error: "Student not found."})
+		return
+	} else if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse{OK: true})
+}
 
-	http.Redirect(w, r, fmt.Sprintf("/attendance?class=%s&date=%s", class, date), http.StatusSeeOther)
+// EnrollBiometric stores a student's WebAuthn credential ID.
+func (s *Server) EnrollBiometric(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		StudentID int    `json:"student_id"`
+		CredID    string `json:"cred_id"`
+	}
+	if err := readJSON(r, &body); err != nil || body.StudentID <= 0 || body.CredID == "" || len(body.CredID) > 1024 {
+		writeJSON(w, http.StatusBadRequest, apiResponse{Error: "Missing student or credential."})
+		return
+	}
+	if err := db.SetWebAuthnCredential(body.StudentID, body.CredID); errors.Is(err, db.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, apiResponse{Error: "Student not found."})
+		return
+	} else if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse{OK: true})
+}
+
+// CheckIn marks a student present today by camera or biometric.
+// For biometric, the credential the browser used must match the enrolled one.
+func (s *Server) CheckIn(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		StudentID int    `json:"student_id"`
+		Method    string `json:"method"`
+		CredID    string `json:"cred_id"`
+	}
+	if err := readJSON(r, &body); err != nil || body.StudentID <= 0 || (body.Method != "camera" && body.Method != "biometric") {
+		writeJSON(w, http.StatusBadRequest, apiResponse{Error: "Invalid check-in request."})
+		return
+	}
+	student, err := db.StudentByID(body.StudentID)
+	if errors.Is(err, db.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, apiResponse{Error: "Student not found."})
+		return
+	} else if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	if body.Method == "biometric" {
+		stored, err := db.WebAuthnCredential(body.StudentID)
+		if err != nil {
+			s.apiError(w, r, err)
+			return
+		}
+		if stored == "" || stored != body.CredID {
+			writeJSON(w, http.StatusForbidden, apiResponse{Error: "This fingerprint is not enrolled for " + student.Name + "."})
+			return
+		}
+	}
+	if err := db.SaveAttendance(s.Cfg.Today(), body.Method, map[int]string{body.StudentID: models.StatusPresent}); err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse{OK: true, Student: student.Name})
+}
+
+func (s *Server) apiError(w http.ResponseWriter, r *http.Request, err error) {
+	logError(r, err)
+	writeJSON(w, http.StatusInternalServerError, apiResponse{Error: "Server error, please try again."})
 }

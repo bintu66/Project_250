@@ -1,0 +1,62 @@
+{{define "content"}}
+<div class="page-head">
+  <div><h2>Camera check-in <span class="badge badge-warn align-middle">Demo</span></h2>
+    <p>Shows how webcam attendance would work. It compares a 16×16 grayscale snapshot, so it is <strong>not real face recognition</strong>: a production system would use a trained face model.</p></div>
+  <nav class="inline-flex gap-1 card p-1 text-xs" aria-label="Attendance mode">
+    <a href="/attendance" class="btn btn-sm">Manual</a>
+    <a href="/attendance/camera" class="btn btn-sm btn-primary">Camera (demo)</a>
+    <a href="/attendance/biometric" class="btn btn-sm">Fingerprint (demo)</a>
+  </nav>
+</div>
+
+<section class="card stats">
+  <div class="stat"><p class="k">Signatures enrolled</p><p class="v" id="faceCount">{{.FaceCount}}</p></div>
+  <div class="stat"><p class="k">Checked in by camera today</p><p class="v" id="markedCount">{{.CameraMarked}}</p></div>
+</section>
+
+<div class="grid gap-6 lg:grid-cols-2">
+  <section class="card">
+    <div class="card-head"><h3>Camera</h3><span class="text-xs text-muted" id="cameraStatus">Camera off</span></div>
+    <div class="card-body space-y-4">
+      <div class="rounded-md overflow-hidden flex items-center justify-center" style="aspect-ratio: 4/3; background: var(--surface-2); border: 1px solid var(--border)">
+        <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+        <p id="cameraPlaceholder" class="text-sm text-muted p-6 text-center">Press "Start camera". The browser will ask for permission (camera needs HTTPS or localhost).</p>
+      </div>
+      <canvas id="captureCanvas" width="16" height="16" class="hidden"></canvas>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn" id="startCameraBtn">Start camera</button>
+        <button type="button" class="btn btn-primary" id="matchBtn">Scan and check in</button>
+      </div>
+      <div class="form-grid">
+        <div>
+          <label class="label" for="enrollStudent">Enroll a student</label>
+          <select class="input" id="enrollStudent">
+            {{range .Roster}}<option value="{{.ID}}">{{.Name}} ({{.RollNo}}, class {{.Class}})</option>{{end}}
+          </select>
+        </div>
+        <div><button type="button" class="btn w-full" id="enrollBtn">Capture signature</button></div>
+      </div>
+      <div id="cameraFeedback" class="alert hidden" role="status"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Today ({{.Today}})</h3></div>
+    <div class="table-wrap" style="max-height: 32rem"><table class="table">
+      <thead><tr><th>Student</th><th>Signature</th><th>Status</th></tr></thead>
+      <tbody>
+      {{range .Roster}}
+        <tr>
+          <td class="strong">{{.Name}}<br><span class="mono">{{.RollNo}} · class {{.Class}}</span></td>
+          <td><span id="enrolled-{{.ID}}" class="badge {{if .FaceSignature}}badge-ok{{else}}badge-muted{{end}}">{{if .FaceSignature}}enrolled{{else}}none{{end}}</span></td>
+          <td><span id="status-{{.ID}}" class="badge {{if eq .TodayStatus "present" "late"}}badge-ok{{else if .TodayStatus}}badge-muted{{else}}badge-muted{{end}}">{{if .TodayStatus}}{{.TodayStatus}}{{if .TodayMethod}} ({{.TodayMethod}}){{end}}{{else}}not marked{{end}}</span></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<script id="rosterData" type="application/json">{{.Roster}}</script>
+<script src="/static/js/camera_attendance.js" defer></script>
+{{end}}

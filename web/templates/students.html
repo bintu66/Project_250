@@ -1,0 +1,69 @@
+{{define "content"}}
+<div class="page-head">
+  <div><h2>Students</h2><p>Search the directory, export rosters{{if .User.IsAdmin}}, and enroll or edit students{{end}}.</p></div>
+</div>
+
+{{if .User.IsAdmin}}
+<section class="card">
+  <div class="card-head"><h3>Enroll a student</h3></div>
+  <form method="POST" action="/students/create" class="card-body form-grid">
+    <div><label class="label" for="roll_no">Roll number *</label><input class="input" id="roll_no" name="roll_no" required maxlength="20" placeholder="e.g. 108"></div>
+    <div><label class="label" for="name">Full name *</label><input class="input" id="name" name="name" required maxlength="100" placeholder="e.g. Sumaiya Akter"></div>
+    <div><label class="label" for="class">Class *</label><input class="input" id="class" name="class" required maxlength="20" placeholder="e.g. 10"></div>
+    <div><label class="label" for="section">Section</label><input class="input" id="section" name="section" maxlength="10" value="A"></div>
+    <div><label class="label" for="parent_phone">Parent phone</label><input class="input" id="parent_phone" name="parent_phone" maxlength="20" pattern="[0-9 +\-]{6,20}" title="Digits, spaces, + and - only" placeholder="01700-000000"></div>
+    <div><button type="submit" class="btn btn-primary w-full">Enroll</button></div>
+  </form>
+</section>
+{{end}}
+
+<section class="card">
+  <div class="card-head">
+    <form method="GET" action="/students" class="flex gap-2 w-full sm:max-w-md">
+      <input class="input" type="search" name="q" value="{{.Search}}" placeholder="Search name, roll, class or phone" aria-label="Search students">
+      <button type="submit" class="btn">Search</button>
+      {{if .Search}}<a href="/students" class="btn">Clear</a>{{end}}
+    </form>
+    <a class="btn" href="/students/export{{if .Search}}?q={{.Search | urlquery}}{{end}}">Export CSV</a>
+  </div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Roll</th><th>Name</th><th>Class</th><th>Parent phone</th><th>Demo check-in</th>{{if .User.IsAdmin}}<th class="num">Actions</th>{{end}}</tr></thead>
+    <tbody>
+    {{range .Students}}
+      <tr>
+        <td class="mono">{{.RollNo}}</td>
+        <td class="strong"><a class="hover:underline" href="/report-card?student_id={{.ID}}">{{.Name}}</a></td>
+        <td>{{.Class}}-{{.Section}}</td>
+        <td class="tabular-nums">{{if .ParentPhone}}{{.ParentPhone}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if .HasFace}}<span class="badge badge-info">camera</span>{{end}} {{if .HasBiometric}}<span class="badge badge-info">fingerprint</span>{{end}}</td>
+        {{if $.User.IsAdmin}}
+        <td class="num">
+          <div class="inline-flex items-start gap-1">
+            <details class="inline-edit text-left">
+              <summary class="btn btn-sm">Edit</summary>
+              <form method="POST" action="/students/update" class="inline-edit-body space-y-2">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <label class="label">Name<input class="input" name="name" value="{{.Name}}" required maxlength="100"></label>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="label">Class<input class="input" name="class" value="{{.Class}}" required maxlength="20"></label>
+                  <label class="label">Section<input class="input" name="section" value="{{.Section}}" maxlength="10"></label>
+                </div>
+                <label class="label">Parent phone<input class="input" name="parent_phone" value="{{.ParentPhone}}" maxlength="20" pattern="[0-9 +\-]{6,20}"></label>
+                <button type="submit" class="btn btn-primary w-full">Save changes</button>
+              </form>
+            </details>
+            <form method="POST" action="/students/delete" data-confirm="Delete {{.Name}}? Their attendance, marks, fees and homework will also be deleted.">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+          </div>
+        </td>
+        {{end}}
+      </tr>
+    {{else}}
+      <tr><td colspan="6" class="empty">{{if .Search}}No students match "{{.Search}}".{{else}}No students yet.{{if .User.IsAdmin}} Enroll the first one above.{{end}}{{end}}</td></tr>
+    {{end}}
+    </tbody>
+  </table></div>
+</section>
+{{end}}

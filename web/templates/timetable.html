@@ -1,0 +1,49 @@
+{{define "content"}}
+<div class="page-head">
+  <div><h2>Timetable{{if .Class}}: class {{.Class}}{{end}}</h2>
+    <p>Weekly routine. The generator never puts a teacher in two classes at the same time, and the database refuses such a booking as a second safety net.</p></div>
+  {{if not .User.IsStudent}}
+  <form method="GET" action="/timetable" class="flex items-end gap-2">
+    <div><label class="label" for="class">Class</label>
+      <select class="input" id="class" name="class">{{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{end}}</select></div>
+    <button type="submit" class="btn">Show</button>
+  </form>
+  {{end}}
+</div>
+
+{{if .User.IsAdmin}}
+<section class="card card-body flex flex-wrap items-center justify-between gap-3">
+  <p class="text-xs text-muted">Generating replaces class {{.Class}}'s routine. Each period gets the free teacher who has taught this class least so far, avoiding the same subject twice in a row.</p>
+  <div class="flex gap-2">
+    <form method="POST" action="/timetable/generate"><input type="hidden" name="class" value="{{.Class}}"><button type="submit" class="btn btn-primary">{{if .HasSchedule}}Regenerate{{else}}Generate{{end}} timetable</button></form>
+    {{if .HasSchedule}}<form method="POST" action="/timetable/clear" data-confirm="Delete class {{.Class}}'s timetable?"><input type="hidden" name="class" value="{{.Class}}"><button type="submit" class="btn btn-danger">Clear</button></form>{{end}}
+  </div>
+</section>
+{{end}}
+
+<section class="card">
+  {{if .HasSchedule}}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Day</th>{{range .Periods}}<th>P{{.No}}<br><span class="font-normal">{{.Start}}–{{.End}}</span></th>{{end}}</tr></thead>
+    <tbody>
+    {{range $day := .Days}}
+      <tr>
+        <td class="strong">{{$day}}</td>
+        {{range $.Periods}}{{$slot := index (index $.Grid $day) .No}}
+        <td {{if and $.MyTeacherID (eq $slot.TeacherID $.MyTeacherID)}}style="background: var(--info-bg)"{{end}}>
+          {{if $slot.Subject}}
+            <span class="{{if $slot.TeacherID}}text-strong font-medium{{else}}text-muted{{end}}">{{$slot.Subject}}</span><br>
+            <span class="text-muted">{{if $slot.TeacherName}}{{$slot.TeacherName}}{{else}}no teacher{{end}}</span>
+          {{else}}<span class="text-muted">–</span>{{end}}
+        </td>
+        {{end}}
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  {{if .MyTeacherID}}<p class="card-body text-xs text-muted" style="border-top: 1px solid var(--border)">Your own lessons are highlighted.</p>{{end}}
+  {{else}}
+  <p class="empty">No timetable for this class yet.{{if .User.IsAdmin}} Press "Generate timetable" above.{{end}}</p>
+  {{end}}
+</section>
+{{end}}

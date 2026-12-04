@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in · {{.AppName}}</title>
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem('schoolos-theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 antialiased" style="background: var(--surface-2); color: var(--text); font-family: Inter, sans-serif">
+  <main class="w-full max-w-sm space-y-4">
+    <div class="card card-body space-y-5">
+      <div>
+        <h1 class="text-xl font-semibold text-strong">{{.AppName}}</h1>
+        <p class="text-sm text-muted mt-1">Sign in with the account your school gave you.</p>
+      </div>
+
+      {{if .Flash}}<div class="alert alert-ok" role="status">{{.Flash}}</div>{{end}}
+      {{if .FlashError}}<div class="alert alert-bad" role="alert">{{.FlashError}}</div>{{end}}
+
+      <form method="POST" action="/login" class="space-y-4">
+        <div>
+          <label class="label" for="username">Username</label>
+          <input class="input" id="username" name="username" value="{{.Username}}" required maxlength="50" autocomplete="username" autofocus>
+        </div>
+        <div>
+          <label class="label" for="password">Password</label>
+          <input class="input" id="password" name="password" type="password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary w-full">Sign in</button>
+      </form>
+    </div>
+
+    {{if .DemoMode}}
+    <div class="card card-body space-y-3">
+      <p class="text-xs text-muted">Demo accounts: click one to fill the form.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="btn" data-user="admin" data-pass="admin123">Admin</button>
+        <button type="button" class="btn" data-user="teacher" data-pass="teacher123">Teacher (Kamal)</button>
+        <button type="button" class="btn" data-user="student" data-pass="student123">Student (Ayesha)</button>
+        <button type="button" class="btn" data-user="rafiq" data-pass="student123">Student at risk (Rafiq)</button>
+      </div>
+    </div>
+    <script>
+      document.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => {
+        document.getElementById('username').value = b.dataset.user;
+        document.getElementById('password').value = b.dataset.pass;
+        document.getElementById('password').focus();
+      }));
+    </script>
+    {{end}}
+  </main>
+</body>
+</html>

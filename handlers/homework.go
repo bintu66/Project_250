@@ -1,277 +1,213 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
-	"time"
 
 	"school-monitor/db"
 	"school-monitor/middleware"
 	"school-monitor/models"
 )
 
-// HomeworkPage displays all assignments, submission metrics, and the creation form.
-func HomeworkPage(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUser(r)
-	filterClass := r.URL.Query().Get("class")
+// HomeworkPage lists assignments. Students only see their own class.
+func (s *Server) HomeworkPage(w http.ResponseWriter, r *http.Request) {
+	user := middleware.CurrentUser(r)
+	class := r.URL.Query().Get("class")
 
-	query := `
-		SELECT a.id, a.title, a.description, a.class, a.subject, a.due_date, a.created_at,
-		       (SELECT COUNT(*) FROM students s WHERE s.class = a.class) as total_students,
-		       (SELECT COUNT(*) FROM assignment_submissions sub WHERE sub.assignment_id = a.id AND sub.status IN ('submitted', 'graded')) as submitted_count,
-		       (SELECT COUNT(*) FROM assignment_submissions sub WHERE sub.assignment_id = a.id AND sub.status = 'graded') as graded_count
-		FROM assignments a
-	`
-	var args []interface{}
-	if filterClass != "" {
-		query += " WHERE a.class = ? ORDER BY a.due_date ASC"
-		args = append(args, filterClass)
+	data := map[string]any{}
+	if user.IsStudent() {
+		student, err := db.StudentByID(user.StudentID)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		class = student.Class
 	} else {
-		query += " ORDER BY a.due_date ASC"
+		classes, err := db.Classes()
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		subjects, err := db.Subjects()
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		data["Classes"], data["Subjects"] = classes, subjects
 	}
 
-	rows, err := db.DB.Query(query, args...)
+	list, err := db.ListAssignments(class, user.StudentID)
 	if err != nil {
-		http.Error(w, "Database error: "+err.Error(), http.StatusInternalServerError)
+		s.serverError(w, r, err)
 		return
 	}
-	defer rows.Close()
-
-	today := time.Now().Format("2006-01-02")
-	var assignments []models.Assignment
-	for rows.Next() {
-		var a models.Assignment
-		if err := rows.Scan(
-			&a.ID, &a.Title, &a.Description, &a.Class, &a.Subject, &a.DueDate, &a.CreatedAt,
-			&a.TotalStudents, &a.SubmittedCount, &a.GradedCount,
-		); err == nil {
-			a.PendingCount = a.TotalStudents - a.SubmittedCount
-			if a.PendingCount < 0 {
-				a.PendingCount = 0
-			}
-			a.IsOverdue = a.DueDate < today
-			assignments = append(assignments, a)
-		}
-	}
-
-	// Distinct classes for filter dropdown
-	cRows, _ := db.DB.Query("SELECT DISTINCT class FROM students ORDER BY class")
-	var classes []string
-	if cRows != nil {
-		defer cRows.Close()
-		for cRows.Next() {
-			var c string
-			if cRows.Scan(&c) == nil {
-				classes = append(classes, c)
-			}
-		}
-	}
-
-	// Distinct subjects from teachers
-	sRows, _ := db.DB.Query("SELECT DISTINCT subject FROM teachers ORDER BY subject")
-	var subjects []string
-	if sRows != nil {
-		defer sRows.Close()
-		for sRows.Next() {
-			var s string
-			if sRows.Scan(&s) == nil {
-				subjects = append(subjects, s)
-			}
-		}
-	}
-	if len(subjects) == 0 {
-		subjects = []string{"Mathematics", "Physics", "Chemistry", "English", "Computer Science"}
-	}
-
-	data := map[string]interface{}{
-		"User":         user,
-		"PageTitle":    "Homework & Assignments",
-		"Assignments":  assignments,
-		"Classes":      classes,
-		"Subjects":     subjects,
-		"CurrentClass": filterClass,
-		"Today":        today,
-	}
-
-	renderPage(w, "templates/homework.html", data)
+	data["Assignments"], data["Class"] = list, class
+	data["DefaultDue"] = s.todayDate().AddDate(0, 0, 7).Format("2006-01-02")
+	s.render(w, r, "homework.html", "Homework", data)
 }
 
-// HomeworkCreate creates a new assignment for an entire class.
-func HomeworkCreate(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/homework", http.StatusSeeOther)
+// HomeworkDetail shows one assignment. Staff see every student's submission;
+// a student sees only their own, and only for their own class.
+func (s *Server) HomeworkDetail(w http.ResponseWriter, r *http.Request) {
+	user := middleware.CurrentUser(r)
+	id, ok := positiveInt(r.URL.Query().Get("id"))
+	if !ok {
+		s.NotFound(w, r)
 		return
 	}
-
-	title := r.FormValue("title")
-	description := r.FormValue("description")
-	class := r.FormValue("class")
-	subject := r.FormValue("subject")
-	dueDate := r.FormValue("due_date")
-
-	if title != "" && class != "" && subject != "" && dueDate != "" {
-		res, err := db.DB.Exec(
-			"INSERT INTO assignments (title, description, class, subject, due_date) VALUES (?, ?, ?, ?, ?)",
-			title, description, class, subject, dueDate,
-		)
-		if err == nil {
-			assignmentID, _ := res.LastInsertId()
-			// Auto-populate pending submission records for all students currently enrolled in the class
-			_, _ = db.DB.Exec(
-				"INSERT OR IGNORE INTO assignment_submissions (assignment_id, student_id, status) SELECT ?, id, 'pending' FROM students WHERE class = ?",
-				assignmentID, class,
-			)
+	a, err := db.AssignmentByID(id)
+	if errors.Is(err, db.ErrNotFound) {
+		s.NotFound(w, r)
+		return
+	} else if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if user.IsStudent() {
+		student, err := db.StudentByID(user.StudentID)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if student.Class != a.Class {
+			s.Forbidden(w, r)
+			return
 		}
 	}
 
-	http.Redirect(w, r, "/homework?class="+class, http.StatusSeeOther)
-}
-
-// HomeworkDetail views individual submissions for an assignment.
-func HomeworkDetail(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUser(r)
-	idStr := r.URL.Query().Get("id")
-	assignmentID, err := strconv.Atoi(idStr)
-	if err != nil || assignmentID <= 0 {
-		http.Redirect(w, r, "/homework", http.StatusSeeOther)
+	subs, err := db.Submissions(a, user.StudentID)
+	if err != nil {
+		s.serverError(w, r, err)
 		return
 	}
+	submitted, graded := 0, 0
+	for _, x := range subs {
+		if x.Status != "" {
+			submitted++
+		}
+		if x.Status == "graded" {
+			graded++
+		}
+	}
+	s.render(w, r, "homework_detail.html", "Homework: "+a.Title, map[string]any{
+		"Assignment": a, "Submissions": subs, "SubmittedCount": submitted, "GradedCount": graded,
+		"IsOverdue": a.DueDate < s.Cfg.Today(),
+	})
+}
 
-	// Fetch assignment details
+// HomeworkCreate adds an assignment (staff only).
+func (s *Server) HomeworkCreate(w http.ResponseWriter, r *http.Request) {
 	var a models.Assignment
-	err = db.DB.QueryRow(
-		"SELECT id, title, description, class, subject, due_date, created_at FROM assignments WHERE id = ?",
-		assignmentID,
-	).Scan(&a.ID, &a.Title, &a.Description, &a.Class, &a.Subject, &a.DueDate, &a.CreatedAt)
+	var ok1, ok2, ok3, ok4 bool
+	a.Title, ok1 = text(r, "title", 150)
+	a.Description, ok2 = text(r, "description", 2000)
+	a.Class, ok3 = text(r, "class", 20)
+	a.Subject, ok4 = text(r, "subject", 50)
+	a.DueDate = r.FormValue("due_date")
+	back := query("/homework", "class", a.Class)
+
+	switch {
+	case a.Title == "" || a.Class == "" || a.Subject == "":
+		redirectErr(w, r, back, "Title, class and subject are required.")
+		return
+	case !(ok1 && ok2 && ok3 && ok4):
+		redirectErr(w, r, back, "One of the fields is too long.")
+		return
+	}
+	if _, ok := parseDate(a.DueDate); !ok || a.DueDate < s.Cfg.Today() {
+		redirectErr(w, r, back, "Choose a due date from today onwards.")
+		return
+	}
+	if err := db.CreateAssignment(a); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	redirectMsg(w, r, back, "Homework \""+a.Title+"\" assigned to class "+a.Class+".")
+}
+
+// HomeworkSubmit saves the SIGNED-IN student's answer. The student ID comes
+// from their account, never from the form, so nobody can submit as someone else.
+func (s *Server) HomeworkSubmit(w http.ResponseWriter, r *http.Request) {
+	user := middleware.CurrentUser(r)
+	id, ok := positiveInt(r.FormValue("assignment_id"))
+	if !ok {
+		s.NotFound(w, r)
+		return
+	}
+	back := "/homework/detail?id=" + strconv.Itoa(id)
+	answer, okLen := text(r, "submission_text", 5000)
+	if answer == "" || !okLen {
+		redirectErr(w, r, back, "Write your answer (at most 5000 characters).")
+		return
+	}
+
+	a, err := db.AssignmentByID(id)
+	if errors.Is(err, db.ErrNotFound) {
+		s.NotFound(w, r)
+		return
+	} else if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	student, err := db.StudentByID(user.StudentID)
 	if err != nil {
-		http.Error(w, "Assignment not found", http.StatusNotFound)
+		s.serverError(w, r, err)
 		return
 	}
-	a.IsOverdue = a.DueDate < time.Now().Format("2006-01-02")
-
-	// Fetch all students in the class with their submission status via LEFT JOIN
-	subQuery := `
-		SELECT 
-			s.id, s.name, s.roll_no,
-			COALESCE(sub.id, 0),
-			COALESCE(sub.submission_text, ''),
-			COALESCE(sub.status, 'pending'),
-			COALESCE(sub.grade, ''),
-			COALESCE(sub.feedback, ''),
-			COALESCE(sub.submitted_at, '')
-		FROM students s
-		LEFT JOIN assignment_submissions sub ON sub.student_id = s.id AND sub.assignment_id = ?
-		WHERE s.class = ?
-		ORDER BY s.roll_no ASC
-	`
-	rows, err := db.DB.Query(subQuery, assignmentID, a.Class)
-	if err != nil {
-		http.Error(w, "Database error: "+err.Error(), http.StatusInternalServerError)
+	if student.Class != a.Class {
+		s.Forbidden(w, r)
 		return
 	}
-	defer rows.Close()
-
-	var submissions []models.AssignmentSubmission
-	submittedCount := 0
-	gradedCount := 0
-
-	for rows.Next() {
-		var sub models.AssignmentSubmission
-		sub.AssignmentID = assignmentID
-		if err := rows.Scan(
-			&sub.StudentID, &sub.StudentName, &sub.StudentRoll,
-			&sub.ID, &sub.SubmissionText, &sub.Status, &sub.Grade, &sub.Feedback, &sub.SubmittedAt,
-		); err == nil {
-			if sub.Status == "submitted" || sub.Status == "graded" {
-				submittedCount++
-			}
-			if sub.Status == "graded" {
-				gradedCount++
-			}
-			submissions = append(submissions, sub)
-		}
+	if a.DueDate < s.Cfg.Today() {
+		redirectErr(w, r, back, "The due date has passed; submissions are closed.")
+		return
 	}
-
-	a.TotalStudents = len(submissions)
-	a.SubmittedCount = submittedCount
-	a.GradedCount = gradedCount
-	a.PendingCount = a.TotalStudents - a.SubmittedCount
-	if a.PendingCount < 0 {
-		a.PendingCount = 0
+	if err := db.SubmitHomework(id, user.StudentID, answer); err != nil {
+		s.serverError(w, r, err)
+		return
 	}
-
-	data := map[string]interface{}{
-		"User":        user,
-		"PageTitle":   "Assignment Submissions: " + a.Title,
-		"Assignment":  a,
-		"Submissions": submissions,
-	}
-
-	renderPage(w, "templates/homework_detail.html", data)
+	redirectMsg(w, r, back, "Your answer was submitted.")
 }
 
-// HomeworkSubmit records or updates a student's submission.
-func HomeworkSubmit(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/homework", http.StatusSeeOther)
+// HomeworkGrade records a grade for a submitted answer (staff only).
+func (s *Server) HomeworkGrade(w http.ResponseWriter, r *http.Request) {
+	id, ok1 := positiveInt(r.FormValue("assignment_id"))
+	studentID, ok2 := positiveInt(r.FormValue("student_id"))
+	if !ok1 || !ok2 {
+		s.NotFound(w, r)
 		return
 	}
-
-	assignmentID := r.FormValue("assignment_id")
-	studentID := r.FormValue("student_id")
-	submissionText := r.FormValue("submission_text")
-
-	if assignmentID != "" && studentID != "" {
-		_, _ = db.DB.Exec(`
-			INSERT INTO assignment_submissions (assignment_id, student_id, submission_text, status, submitted_at)
-			VALUES (?, ?, ?, 'submitted', CURRENT_TIMESTAMP)
-			ON CONFLICT(assignment_id, student_id) DO UPDATE SET
-				submission_text = excluded.submission_text,
-				status = 'submitted',
-				submitted_at = CURRENT_TIMESTAMP
-		`, assignmentID, studentID, submissionText)
+	back := "/homework/detail?id=" + strconv.Itoa(id)
+	grade, okG := text(r, "grade", 10)
+	feedback, okF := text(r, "feedback", 1000)
+	if grade == "" || !okG || !okF {
+		redirectErr(w, r, back, "Enter a grade (at most 10 characters) and feedback up to 1000 characters.")
+		return
 	}
-
-	http.Redirect(w, r, "/homework/detail?id="+assignmentID, http.StatusSeeOther)
+	if err := db.GradeHomework(id, studentID, grade, feedback); errors.Is(err, db.ErrNotFound) {
+		redirectErr(w, r, back, "This student has not submitted anything to grade yet.")
+		return
+	} else if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	redirectMsg(w, r, back, "Grade saved.")
 }
 
-// HomeworkGrade records a teacher's evaluation and comments.
-func HomeworkGrade(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/homework", http.StatusSeeOther)
+// HomeworkDelete removes an assignment and its submissions (staff only).
+func (s *Server) HomeworkDelete(w http.ResponseWriter, r *http.Request) {
+	id, ok := positiveInt(r.FormValue("id"))
+	if !ok {
+		redirectErr(w, r, "/homework", "Invalid assignment.")
 		return
 	}
-
-	assignmentID := r.FormValue("assignment_id")
-	studentID := r.FormValue("student_id")
-	grade := r.FormValue("grade")
-	feedback := r.FormValue("feedback")
-
-	if assignmentID != "" && studentID != "" {
-		_, _ = db.DB.Exec(`
-			INSERT INTO assignment_submissions (assignment_id, student_id, status, grade, feedback)
-			VALUES (?, ?, 'graded', ?, ?)
-			ON CONFLICT(assignment_id, student_id) DO UPDATE SET
-				status = 'graded',
-				grade = excluded.grade,
-				feedback = excluded.feedback
-		`, assignmentID, studentID, grade, feedback)
-	}
-
-	http.Redirect(w, r, "/homework/detail?id="+assignmentID, http.StatusSeeOther)
-}
-
-// HomeworkDelete removes an assignment and cascades to its submissions.
-func HomeworkDelete(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/homework", http.StatusSeeOther)
+	if err := db.DeleteAssignment(id); errors.Is(err, db.ErrNotFound) {
+		redirectErr(w, r, "/homework", "That assignment no longer exists.")
+		return
+	} else if err != nil {
+		s.serverError(w, r, err)
 		return
 	}
-
-	id := r.FormValue("id")
-	if id != "" {
-		_, _ = db.DB.Exec("DELETE FROM assignments WHERE id = ?", id)
-	}
-
-	http.Redirect(w, r, "/homework", http.StatusSeeOther)
+	redirectMsg(w, r, "/homework", "Homework deleted.")
 }

@@ -1,0 +1,63 @@
+{{define "content"}}
+<div class="page-head">
+  <div><h2>{{if .User.IsStaff}}Leave and cover{{else}}My leave requests{{end}}</h2>
+    <p>{{if .User.IsAdmin}}Approve requests. Approving a student marks those days excused; approving a teacher opens the cover planner.
+       {{else if .User.IsTeacher}}Apply for leave yourself, and review your students' requests.
+       {{else}}Ask for leave. When it is approved, those days are marked excused and do not lower your attendance.{{end}}</p></div>
+</div>
+
+<section class="card">
+  <div class="card-head"><h3>{{if .User.IsAdmin}}File a request{{else}}Apply for leave{{end}}</h3><p>At most {{.MaxDays}} school days per request.</p></div>
+  <form method="POST" action="/leaves/apply" class="card-body space-y-3">
+    <div class="form-grid">
+      {{if .User.IsAdmin}}
+      <div><label class="label" for="lv-student">Student</label>
+        <select class="input" id="lv-student" name="student_id"><option value="">–</option>{{range .Students}}<option value="{{.ID}}">{{.Name}} ({{.Class}})</option>{{end}}</select></div>
+      <div><label class="label" for="lv-teacher">or teacher</label>
+        <select class="input" id="lv-teacher" name="teacher_id"><option value="">–</option>{{range .Teachers}}<option value="{{.ID}}">{{.Name}} ({{.Subject}})</option>{{end}}</select></div>
+      {{end}}
+      <div><label class="label" for="start">From *</label><input class="input" type="date" id="start" name="start_date" value="{{.Today}}" required></div>
+      <div><label class="label" for="end">To *</label><input class="input" type="date" id="end" name="end_date" value="{{.Today}}" required></div>
+    </div>
+    <div><label class="label" for="reason">Reason *</label><input class="input" id="reason" name="reason" required maxlength="500" placeholder="e.g. Medical appointment"></div>
+    <button type="submit" class="btn btn-primary">Submit request</button>
+  </form>
+</section>
+
+<section class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Who</th><th>Dates</th><th>Reason</th><th>Status</th><th class="num">Action</th></tr></thead>
+    <tbody>
+    {{range .Leaves}}
+      <tr>
+        <td class="strong">{{.ApplicantName}}<br><span class="text-muted">{{if .IsTeacherLeave}}Teacher · {{end}}{{.ApplicantInfo}}</span></td>
+        <td class="tabular-nums">{{.StartDate}}{{if ne .StartDate .EndDate}}<br>to {{.EndDate}}{{end}}</td>
+        <td>{{.Reason}}</td>
+        <td>
+          {{if eq .Status "approved"}}<span class="badge badge-ok">approved</span>{{else if eq .Status "rejected"}}<span class="badge badge-bad">rejected</span>{{else}}<span class="badge badge-warn">pending</span>{{end}}
+          {{if .ReviewedBy}}<br><span class="text-muted">by {{.ReviewedBy}}</span>{{end}}
+        </td>
+        <td class="num">
+          {{if and (eq .Status "pending") $.User.IsStaff}}
+            {{if or $.User.IsAdmin (not .IsTeacherLeave)}}
+            {{if not (and .TeacherID (eq .TeacherID $.User.TeacherID))}}{{/* nobody reviews their own leave */}}
+            <div class="inline-flex gap-1">
+              <form method="POST" action="/leaves/review"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="decision" value="approved"><button type="submit" class="btn btn-sm btn-primary">Approve</button></form>
+              <form method="POST" action="/leaves/review"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="decision" value="rejected"><button type="submit" class="btn btn-sm btn-danger">Reject</button></form>
+            </div>
+            {{end}}
+            {{else}}<span class="text-muted">admin decides</span>{{end}}
+          {{else if and .IsTeacherLeave (eq .Status "approved") $.User.IsAdmin}}
+            <a class="btn btn-sm {{if lt .LessonsCovered .LessonsToCover}}btn-primary{{end}}" href="/leaves/cover?id={{.ID}}">
+              {{if eq .LessonsToCover 0}}No lessons to cover{{else}}Cover {{.LessonsCovered}}/{{.LessonsToCover}}{{end}}
+            </a>
+          {{end}}
+        </td>
+      </tr>
+    {{else}}
+      <tr><td colspan="5" class="empty">No leave requests.</td></tr>
+    {{end}}
+    </tbody>
+  </table></div>
+</section>
+{{end}}

@@ -1,0 +1,51 @@
+# Start everything with:   docker compose up --build
+# Then open http://localhost:8080   (demo logins are shown on the sign-in page)
+#
+# Values like ${JWT_SECRET:-...} are read from a .env file next to this file
+# if one exists; otherwise the safe-for-local-use default after ":-" is used.
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: school
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-school}
+      POSTGRES_DB: school
+    volumes:
+      - pgdata:/var/lib/postgresql/data           # data survives "docker compose down"
+      - ./db/docker-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"          # only reachable from this computer
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U school -d school"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy                  # wait until Postgres accepts connections
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      APP_PORT: "8080"
+      APP_NAME: ${APP_NAME:-SchoolOS}
+      DATABASE_URL: postgres://school:${POSTGRES_PASSWORD:-school}@db:5432/school?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-local-docker-secret-change-me-0123456789abcdef}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      TIMEZONE: ${TIMEZONE:-Asia/Dhaka}
+      SCHOOL_DAYS: ${SCHOOL_DAYS:-Sun,Mon,Tue,Wed,Thu}
+      SESSION_HOURS: ${SESSION_HOURS:-12}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_LOCK_MINUTES: ${LOGIN_LOCK_MINUTES:-15}
+      MAX_LEAVE_DAYS: ${MAX_LEAVE_DAYS:-30}
+      RISK_WINDOW_DAYS: ${RISK_WINDOW_DAYS:-30}
+      ABSENCE_ALERT_STREAK: ${ABSENCE_ALERT_STREAK:-3}
+    restart: unless-stopped
+
+volumes:
+  pgdata:

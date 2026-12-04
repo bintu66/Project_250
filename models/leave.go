@@ -1,16 +1,23 @@
 package models
 
-// LeaveRequest represents a student or teacher leave application.
-type LeaveRequest struct {
-	ID            int    `json:"id"`
-	ApplicantType string `json:"applicant_type"` // "student" or "teacher"
-	ApplicantID   int    `json:"applicant_id"`
-	ApplicantName string `json:"applicant_name"`
-	ApplicantMeta string `json:"applicant_meta"` // e.g. "Grade 10-A" or "Mathematics"
-	StartDate     string `json:"start_date"`
-	EndDate       string `json:"end_date"`
-	Reason        string `json:"reason"`
-	Status        string `json:"status"` // "pending", "approved", "rejected"
-	ReviewedBy    string `json:"reviewed_by"`
-	CreatedAt     string `json:"created_at"`
+// Leave is a leave request from one student or one teacher.
+type Leave struct {
+	ID            int
+	StudentID     int // exactly one of StudentID / TeacherID is set
+	TeacherID     int
+	ApplicantName string
+	ApplicantInfo string // "Class 10-A" or the teacher's subject
+	StartDate     string
+	EndDate       string
+	Reason        string
+	Status        string // pending, approved, rejected
+	ReviewedBy    string
+	CreatedAt     string
+
+	// Cover progress for approved teacher leaves.
+	LessonsToCover int
+	LessonsCovered int
 }
+
+// IsTeacherLeave reports whether the applicant is a teacher.
+func (l Leave) IsTeacherLeave() bool { return l.TeacherID != 0 }

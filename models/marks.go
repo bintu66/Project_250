@@ -1,34 +1,53 @@
 package models
 
-// MarkRecord represents a student's score in a specific subject and exam.
-type MarkRecord struct {
-	ID          int
-	StudentID   int
-	StudentName string
-	RollNo      string
-	Class       string
-	Subject     string
-	ExamType    string // "quiz", "midterm", "final"
-	Score       float64
-	MaxScore    float64
-	Grade       string
-	GPA         float64
+// Exam types that marks can be recorded for.
+var ExamTypes = []string{"quiz", "midterm", "final"}
+
+// IsValidExamType reports whether s is a known exam type.
+func IsValidExamType(s string) bool {
+	for _, e := range ExamTypes {
+		if e == s {
+			return true
+		}
+	}
+	return false
 }
 
-// StudentReportCard aggregates all subject scores for a single student.
-type StudentReportCard struct {
-	StudentID       int
-	StudentName     string
-	RollNo          string
-	Class           string
-	Section         string
-	ExamType        string
-	Records         []MarkRecord
-	TotalScore      float64
-	TotalMaxScore   float64
-	OverallPercent  float64
-	OverallGrade    string
-	OverallGPA      float64
-	OverallStatus   string // "Pass" or "Fail"
-	AttendanceRate  float64
+// MarkEntryRow is one student's line on the marks entry sheet.
+type MarkEntryRow struct {
+	StudentID int
+	RollNo    string
+	Name      string
+	Section   string
+	HasScore  bool
+	Score     float64
+	MaxScore  float64
+	Grade     string
+}
+
+// SubjectResult is one subject on a report card.
+type SubjectResult struct {
+	Subject  string
+	Score    float64
+	MaxScore float64
+	Percent  float64
+	Grade    string
+	GPA      float64
+	Passed   bool
+}
+
+// ReportCard is everything printed on one student's report card.
+type ReportCard struct {
+	Student        Student
+	ExamType       string
+	Subjects       []SubjectResult
+	TotalScore     float64
+	TotalMax       float64
+	Percent        float64
+	Grade          string
+	GPA            float64
+	Passed         bool
+	HasResults     bool
+	AttendanceRate float64
+	HasAttendance  bool
 }

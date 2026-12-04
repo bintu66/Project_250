@@ -1,10 +1,10 @@
 package models
 
-// Teacher is a single teacher record.
+// Teacher is one member of the teaching staff.
 type Teacher struct {
 	ID      int
 	Name    string
 	Email   string
 	Phone   string
-	Subject string // primary subject they teach
+	Subject string
 }

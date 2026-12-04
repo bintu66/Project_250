@@ -1,0 +1,51 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <h2>Hello, {{.Student.Name}}</h2>
+    <p>Class {{.Student.Class}}-{{.Student.Section}} · Roll {{.Student.RollNo}}</p>
+  </div>
+  <a href="/report-card" class="btn btn-primary">My report card</a>
+</div>
+
+{{with .Risk}}
+<section class="card">
+  <div class="card-head">
+    <div><h3>How am I doing?</h3><p>Based on your attendance (last {{$.RiskWindow}} days), exam marks and homework.</p></div>
+    <span class="badge {{if eq .Level "Good"}}badge-ok{{else if eq .Level "Warning"}}badge-warn{{else if eq .Level "Critical"}}badge-bad{{else}}badge-muted{{end}}">{{.Level}}</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><p class="k">Attendance</p><p class="v">{{if .HasAttendance}}{{pct .Attendance}}%{{else}}–{{end}}</p><p class="s">75% needed to sit exams</p></div>
+    <div class="stat"><p class="k">Exam marks</p><p class="v">{{if .HasMarks}}{{pct .Marks}}%{{else}}–{{end}}</p><p class="s">all exams so far</p></div>
+    <div class="stat"><p class="k">Homework handed in</p><p class="v">{{if .HasHomework}}{{pct .Homework}}%{{else}}–{{end}}</p><p class="s">of work already due</p></div>
+  </div>
+  <div class="card-body" style="border-top: 1px solid var(--border)">
+    <p class="card-title">What to focus on</p>
+    <ul class="reasons text-sm">{{range .Reasons}}<li>{{.}}</li>{{end}}</ul>
+  </div>
+</section>
+{{end}}
+
+<div class="grid gap-6 lg:grid-cols-2">
+  <section class="card">
+    <div class="card-head"><div><h3>Homework to do</h3><p>Not yet submitted and still open.</p></div><a class="btn-link text-xs" href="/homework">All homework</a></div>
+    <div class="table-wrap"><table class="table">
+      <tbody>{{range .Homework}}
+        <tr><td><a class="btn-link" href="/homework/detail?id={{.ID}}">{{.Title}}</a><br><span class="text-muted">{{.Subject}}</span></td><td class="num">due {{.DueDate}}</td></tr>
+      {{else}}<tr><td class="empty">Nothing due. Well done!</td></tr>{{end}}</tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h3>My fees</h3><p>{{if gt .Owed 0.0}}Still to pay: <span class="text-strong">Tk {{money .Owed}}</span>{{else}}Nothing owed.{{end}}</p></div></div>
+    <div class="table-wrap"><table class="table">
+      <tbody>{{range .Fees}}
+        <tr>
+          <td class="strong">{{.Title}}<br><span class="text-muted">due {{.DueDate}}</span></td>
+          <td class="num">Tk {{money .Amount}}</td>
+          <td class="num">{{if .IsOverdue $.Today}}<span class="badge badge-bad">overdue</span>{{else if eq .Status "paid"}}<span class="badge badge-ok">paid</span>{{else if eq .Status "partial"}}<span class="badge badge-warn">Tk {{money .Due}} left</span>{{else}}<span class="badge badge-muted">pending</span>{{end}}</td>
+        </tr>
+      {{else}}<tr><td class="empty">No invoices.</td></tr>{{end}}</tbody>
+    </table></div>
+  </section>
+</div>
+{{end}}
