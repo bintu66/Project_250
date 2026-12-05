@@ -1,8 +1,6 @@
-# Start everything with:   docker compose up --build
-# Then open http://localhost:8080   (demo logins are shown on the sign-in page)
-#
-# Values like ${JWT_SECRET:-...} are read from a .env file next to this file
-# if one exists; otherwise the safe-for-local-use default after ":-" is used.
+# run:  docker compose up --build
+# open: http://localhost:8080  (demo logins are on the login page)
+# ${X:-y} = value from .env if there, else y
 
 services:
   db:
@@ -12,10 +10,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-school}
       POSTGRES_DB: school
     volumes:
-      - pgdata:/var/lib/postgresql/data           # data survives "docker compose down"
+      - pgdata:/var/lib/postgresql/data           # data stays after compose down
       - ./db/docker-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
-      - "127.0.0.1:${DB_PORT:-5432}:5432"          # only reachable from this computer
+      - "127.0.0.1:${DB_PORT:-5432}:5432"          # only this pc can connect
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U school -d school"]
       interval: 3s
@@ -26,7 +24,7 @@ services:
     build: .
     depends_on:
       db:
-        condition: service_healthy                  # wait until Postgres accepts connections
+        condition: service_healthy                  # wait for postgres
     ports:
       - "${APP_PORT:-8080}:8080"
     environment:
@@ -41,10 +39,10 @@ services:
       SCHOOL_DAYS: ${SCHOOL_DAYS:-Sun,Mon,Tue,Wed,Thu}
       SESSION_HOURS: ${SESSION_HOURS:-12}
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
-      LOGIN_LOCK_MINUTES: ${LOGIN_LOCK_MINUTES:-15}
+      LOGIN_LOCK_MINUTES: ${LOGIN_LOCK_MINUTES:-3}
       MAX_LEAVE_DAYS: ${MAX_LEAVE_DAYS:-30}
-      RISK_WINDOW_DAYS: ${RISK_WINDOW_DAYS:-30}
-      ABSENCE_ALERT_STREAK: ${ABSENCE_ALERT_STREAK:-3}
+      FLAG_WINDOW_DAYS: ${FLAG_WINDOW_DAYS:-30}
+      FLAG_ABSENT_DAYS: ${FLAG_ABSENT_DAYS:-3}
     restart: unless-stopped
 
 volumes:

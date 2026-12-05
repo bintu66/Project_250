@@ -15,7 +15,7 @@
 
   const applyTheme = (theme) => {
     root.dataset.theme = theme;
-    const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    const label = theme === 'dark' ? 'Light mode' : 'Dark mode';
     themeToggle.setAttribute('aria-label', label);
     themeToggle.title = label;
   };
@@ -58,15 +58,19 @@
     });
   });
 
-  // Forms with data-confirm ask before submitting (used for every delete button).
+  // data-autosubmit = send the form when the select changes
+  document.querySelectorAll('[data-autosubmit]').forEach((el) => {
+    el.addEventListener('change', () => el.form.requestSubmit());
+  });
+
+  // data-confirm = ask first (all delete buttons)
   document.querySelectorAll('form[data-confirm]').forEach((form) => {
     form.addEventListener('submit', (event) => {
       if (!window.confirm(form.dataset.confirm)) event.preventDefault();
     });
   });
 
-  // Disable a form's submit button after the first click so a slow network
-  // cannot cause the same form to be saved twice.
+  // disable the button after 1 click so slow net doesnt save twice
   document.querySelectorAll('form[method="POST"], form[method="post"]').forEach((form) => {
     form.addEventListener('submit', (event) => {
       if (event.defaultPrevented) return;
@@ -75,7 +79,19 @@
     });
   });
 
+  // timetable periods: only one edit box open, click outside or Esc closes it
+  const cells = document.querySelectorAll('details.cell-edit');
+  cells.forEach((cell) => {
+    cell.addEventListener('toggle', () => {
+      if (cell.open) cells.forEach((other) => { if (other !== cell) other.open = false; });
+    });
+  });
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('details.cell-edit')) cells.forEach((cell) => { cell.open = false; });
+  });
+
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') cells.forEach((cell) => { cell.open = false; });
     if (event.key === 'Escape' && root.dataset.sidebarCollapsed === 'false') {
       setSidebarCollapsed(true);
       sidebarToggle.focus();

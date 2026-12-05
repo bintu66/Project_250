@@ -8,45 +8,15 @@ import (
 	"school-monitor/models"
 )
 
-// ---------- Classes and subjects (used by many dropdowns) ----------
-
-// Classes returns every class that has at least one student, e.g. ["10", "9"].
-func Classes() ([]string, error) {
-	return strings1(`SELECT DISTINCT class FROM students ORDER BY class`)
-}
-
-// Subjects returns every subject taught by at least one teacher.
-func Subjects() ([]string, error) {
-	return strings1(`SELECT DISTINCT subject FROM teachers ORDER BY subject`)
-}
-
-// strings1 runs a query that returns a single text column.
-func strings1(query string, args ...any) ([]string, error) {
-	rows, err := DB.Query(query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
-}
-
-// CountPeople returns how many students and teachers there are.
 func CountPeople() (students, teachers int, err error) {
 	err = DB.QueryRow(`SELECT (SELECT COUNT(*) FROM students), (SELECT COUNT(*) FROM teachers)`).Scan(&students, &teachers)
 	return students, teachers, err
 }
 
-// ---------- Students ----------
+// ---------- students ----------
 
 const studentColumns = `id, roll_no, name, class, section, parent_phone,
+	gender, guardian_name, address, COALESCE(to_char(birth_date, 'YYYY-MM-DD'), ''), blood_group,
 	face_signature IS NOT NULL, webauthn_cred_id IS NOT NULL`
 
 func scanStudents(rows *sql.Rows) ([]models.Student, error) {
@@ -54,7 +24,8 @@ func scanStudents(rows *sql.Rows) ([]models.Student, error) {
 	var list []models.Student
 	for rows.Next() {
 		var s models.Student
-		if err := rows.Scan(&s.ID, &s.RollNo, &s.Name, &s.Class, &s.Section, &s.ParentPhone, &s.HasFace, &s.HasBiometric); err != nil {
+		if err := rows.Scan(&s.ID, &s.RollNo, &s.Name, &s.Class, &s.Section, &s.ParentPhone,
+			&s.Gender, &s.GuardianName, &s.Address, &s.BirthDate, &s.BloodGroup, &s.HasFace, &s.HasBiometric); err != nil {
 			return nil, err
 		}
 		list = append(list, s)
@@ -62,28 +33,42 @@ func scanStudents(rows *sql.Rows) ([]models.Student, error) {
 	return list, rows.Err()
 }
 
-// ListStudents returns all students, or those matching search (name, roll,
-// class, section or phone; case-insensitive).
-func ListStudents(search string) ([]models.Student, error) {
-	if search == "" {
-		rows, err := DB.Query(`SELECT ` + studentColumns + ` FROM students ORDER BY class, roll_no`)
-		if err != nil {
-			return nil, err
-		}
-		return scanStudents(rows)
-	}
-	// Escape LIKE wildcards so searching for "50%" means the text "50%".
+// ListStudents gives the students of one class ("" = all classes),
+// search matches name, roll or phone
+func ListStudents(class, search string) ([]models.Student, error) {
+	// escape % and _ so searching "50%" means the text 50%
 	pattern := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search) + "%"
 	rows, err := DB.Query(`SELECT `+studentColumns+` FROM students
-		WHERE roll_no ILIKE $1 OR name ILIKE $1 OR class ILIKE $1 OR section ILIKE $1 OR parent_phone ILIKE $1
-		ORDER BY class, roll_no`, pattern)
+		WHERE ($1 = '' OR class = $1)
+		  AND ($2 = '' OR name ILIKE $3 OR roll_no::text = $2 OR parent_phone ILIKE $3
+		       OR guardian_name ILIKE $3)
+		ORDER BY class::int, section, roll_no`, class, search, pattern)
 	if err != nil {
 		return nil, err
 	}
 	return scanStudents(rows)
 }
 
-// StudentByID loads one student.
+// NextRolls gives the next free roll for every class+section, key is like "7-A".
+// used to fill the roll box in the add form
+func NextRolls() (map[string]int, error) {
+	rows, err := DB.Query(`SELECT class || '-' || section, MAX(roll_no) + 1 FROM students GROUP BY class, section`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	next := map[string]int{}
+	for rows.Next() {
+		var key string
+		var n int
+		if err := rows.Scan(&key, &n); err != nil {
+			return nil, err
+		}
+		next[key] = n
+	}
+	return next, rows.Err()
+}
+
 func StudentByID(id int) (models.Student, error) {
 	rows, err := DB.Query(`SELECT `+studentColumns+` FROM students WHERE id = $1`, id)
 	if err != nil {
@@ -99,31 +84,54 @@ func StudentByID(id int) (models.Student, error) {
 	return list[0], nil
 }
 
-// CreateStudent enrolls a student. A duplicate roll number returns a unique-violation error.
-func CreateStudent(s models.Student) error {
-	_, err := DB.Exec(`INSERT INTO students (roll_no, name, class, section, parent_phone)
-		VALUES ($1, $2, $3, $4, $5)`, s.RollNo, s.Name, s.Class, s.Section, s.ParentPhone)
-	return err
+// CreateStudent adds a student, and a login too if passwordHash != "".
+// the login id is made from the new id (s1023), so it gives it back.
+// one transaction, so we never get a student with a half made login
+func CreateStudent(s models.Student, passwordHash string) (id int, username string, err error) {
+	tx, err := DB.Begin()
+	if err != nil {
+		return 0, "", err
+	}
+	defer tx.Rollback()
+	err = tx.QueryRow(`INSERT INTO students (roll_no, name, class, section, parent_phone,
+			gender, guardian_name, address, birth_date, blood_group)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, '')::date, $10) RETURNING id`,
+		s.RollNo, s.Name, s.Class, s.Section, s.ParentPhone,
+		s.Gender, s.GuardianName, s.Address, s.BirthDate, s.BloodGroup).Scan(&id)
+	if err != nil {
+		return 0, "", err
+	}
+	if passwordHash != "" {
+		username = models.StudentUsername(id)
+		if _, err := tx.Exec(`INSERT INTO users (username, password_hash, role, student_id) VALUES ($1, $2, 'student', $3)`,
+			username, passwordHash, id); err != nil {
+			return 0, "", err
+		}
+	}
+	return id, username, tx.Commit()
 }
 
-// UpdateStudent changes a student's details (roll number stays fixed).
+// UpdateStudent saves the edit form (roll can change too when class changes)
 func UpdateStudent(s models.Student) error {
-	res, err := DB.Exec(`UPDATE students SET name = $1, class = $2, section = $3, parent_phone = $4 WHERE id = $5`,
-		s.Name, s.Class, s.Section, s.ParentPhone, s.ID)
+	res, err := DB.Exec(`UPDATE students SET roll_no = $1, name = $2, class = $3, section = $4, parent_phone = $5,
+			gender = $6, guardian_name = $7, address = $8, birth_date = NULLIF($9, '')::date, blood_group = $10
+		WHERE id = $11`,
+		s.RollNo, s.Name, s.Class, s.Section, s.ParentPhone,
+		s.Gender, s.GuardianName, s.Address, s.BirthDate, s.BloodGroup, s.ID)
 	return mustAffect(res, err)
 }
 
-// DeleteStudent removes a student; attendance, marks, fees etc. go with them (ON DELETE CASCADE).
+// DeleteStudent: attendance, marks, fees etc go too (ON DELETE CASCADE)
 func DeleteStudent(id int) error {
 	res, err := DB.Exec(`DELETE FROM students WHERE id = $1`, id)
 	return mustAffect(res, err)
 }
 
-// ---------- Teachers ----------
+// ---------- teachers ----------
 
-// ListTeachers returns all teachers ordered by name.
 func ListTeachers() ([]models.Teacher, error) {
-	rows, err := DB.Query(`SELECT id, name, email, phone, subject FROM teachers ORDER BY name`)
+	rows, err := DB.Query(`SELECT id, name, email, phone, subject, designation FROM teachers
+		ORDER BY array_position(ARRAY['Head Teacher', 'Assistant Head Teacher', 'Senior Teacher'], designation), name`)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +139,7 @@ func ListTeachers() ([]models.Teacher, error) {
 	var list []models.Teacher
 	for rows.Next() {
 		var t models.Teacher
-		if err := rows.Scan(&t.ID, &t.Name, &t.Email, &t.Phone, &t.Subject); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.Email, &t.Phone, &t.Subject, &t.Designation); err != nil {
 			return nil, err
 		}
 		list = append(list, t)
@@ -139,29 +147,42 @@ func ListTeachers() ([]models.Teacher, error) {
 	return list, rows.Err()
 }
 
-// CreateTeacher adds a teacher. A duplicate email returns a unique-violation error.
-func CreateTeacher(t models.Teacher) error {
-	_, err := DB.Exec(`INSERT INTO teachers (name, email, phone, subject) VALUES ($1, $2, $3, $4)`,
-		t.Name, t.Email, t.Phone, t.Subject)
-	return err
+// CreateTeacher adds a teacher (+ login if username != ""), same idea as CreateStudent
+func CreateTeacher(t models.Teacher, username, passwordHash string) error {
+	tx, err := DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var id int
+	err = tx.QueryRow(`INSERT INTO teachers (name, email, phone, subject, designation) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+		t.Name, t.Email, t.Phone, t.Subject, t.Designation).Scan(&id)
+	if err != nil {
+		return err
+	}
+	if username != "" {
+		if _, err := tx.Exec(`INSERT INTO users (username, password_hash, role, teacher_id) VALUES ($1, $2, 'teacher', $3)`,
+			username, passwordHash, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
-// UpdateTeacher changes a teacher's details.
 func UpdateTeacher(t models.Teacher) error {
-	res, err := DB.Exec(`UPDATE teachers SET name = $1, email = $2, phone = $3, subject = $4 WHERE id = $5`,
-		t.Name, t.Email, t.Phone, t.Subject, t.ID)
+	res, err := DB.Exec(`UPDATE teachers SET name = $1, email = $2, phone = $3, subject = $4, designation = $5 WHERE id = $6`,
+		t.Name, t.Email, t.Phone, t.Subject, t.Designation, t.ID)
 	return mustAffect(res, err)
 }
 
-// DeleteTeacher removes a teacher. Their timetable slots become free periods
-// (ON DELETE SET NULL) instead of disappearing.
+// DeleteTeacher: their timetable periods become free (ON DELETE SET NULL)
 func DeleteTeacher(id int) error {
 	res, err := DB.Exec(`DELETE FROM teachers WHERE id = $1`, id)
 	return mustAffect(res, err)
 }
 
-// mustAffect turns "no rows changed" into ErrNotFound, so a stale form
-// (e.g. deleting something already deleted) is reported instead of ignored.
+// mustAffect: no row changed = ErrNotFound
+// (like deleting something that is already deleted)
 func mustAffect(res sql.Result, err error) error {
 	if err != nil {
 		return err
@@ -176,10 +197,27 @@ func mustAffect(res sql.Result, err error) error {
 	return nil
 }
 
-// notFound converts sql.ErrNoRows into ErrNotFound.
 func notFound(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
 	return err
+}
+
+// StudentIDsInClass: to check a sheet only has students of that class
+func StudentIDsInClass(class string) (map[int]bool, error) {
+	rows, err := DB.Query(`SELECT id FROM students WHERE class = $1`, class)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := map[int]bool{}
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids[id] = true
+	}
+	return ids, rows.Err()
 }

@@ -37,7 +37,7 @@ func TestTokenExpired(t *testing.T) {
 func TestTokenTamperedPayloadRejected(t *testing.T) {
 	tok, _ := CreateToken(secret, 7, "student", 1, time.Hour, time.Now())
 	parts := strings.Split(tok, ".")
-	// A student edits the payload to become admin but cannot re-sign it.
+	// student changes payload to admin but cant sign it again
 	parts[1] = base64.RawURLEncoding.EncodeToString([]byte(`{"sub":7,"role":"admin","ver":1,"exp":9999999999}`))
 	if _, err := ParseToken(secret, strings.Join(parts, "."), time.Now()); !errors.Is(err, ErrTokenInvalid) {
 		t.Fatalf("err = %v, want ErrTokenInvalid", err)
@@ -59,7 +59,7 @@ func TestTokenWrongSecretOrAlgNoneRejected(t *testing.T) {
 	}
 }
 
-// newAuth returns middleware whose "database" holds one user.
+// fake db with one user
 func newAuth(user models.User) *Auth {
 	return &Auth{
 		Secret: secret,
@@ -142,7 +142,7 @@ func TestLoginLimiterLocksAfterMaxAttempts(t *testing.T) {
 	if _, locked := l.Locked("admin", now); locked {
 		t.Fatal("locked too early")
 	}
-	l.Failed("admin", now) // third failure, same name in other case
+	l.Failed("admin", now) // 3rd fail
 	if _, locked := l.Locked("ADMIN", now); !locked {
 		t.Fatal("should be locked after 3 failures")
 	}
@@ -155,5 +155,12 @@ func TestLoginLimiterLocksAfterMaxAttempts(t *testing.T) {
 	l.Failed("bob", now)
 	if _, locked := l.Locked("bob", now); locked {
 		t.Fatal("a successful login should reset the count")
+	}
+	// 2 wrong tries long ago + 1 now is not 3 in a row
+	l.Failed("carol", now)
+	l.Failed("carol", now)
+	l.Failed("carol", now.Add(20*time.Minute))
+	if _, locked := l.Locked("carol", now.Add(20*time.Minute)); locked {
+		t.Fatal("old wrong tries should be forgotten")
 	}
 }

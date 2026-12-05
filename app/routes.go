@@ -13,8 +13,8 @@ import (
 	"school-monitor/web"
 )
 
-// Routes is the single place that says which URL runs which handler and WHO
-// may use it. Reading this file answers "can a student do X?".
+// Routes = every url, its handler and WHO can open it.
+// if you want to know "can a student do X" look here
 func Routes(s *handlers.Server) http.Handler {
 	auth := &middleware.Auth{
 		Secret:    []byte(s.Cfg.JWTSecret),
@@ -25,16 +25,18 @@ func Routes(s *handlers.Server) http.Handler {
 	r := mux.NewRouter()
 	r.NotFoundHandler = http.HandlerFunc(s.NotFound)
 
-	// ---- Public ----
+	// ---- anyone ----
 	static, _ := fs.Sub(web.Static, "static")
 	r.PathPrefix("/static/").Handler(http.StripPrefix("/static/", cacheFor1Hour(http.FileServerFS(static))))
 	r.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) }).Methods("GET")
 	r.HandleFunc("/login", s.LoginPage).Methods("GET")
 	r.HandleFunc("/login", s.LoginPost).Methods("POST")
 	r.HandleFunc("/logout", s.Logout).Methods("POST")
+	r.HandleFunc("/forgot", s.ForgotPage).Methods("GET")
+	r.HandleFunc("/forgot", s.ForgotPost).Methods("POST")
 	r.HandleFunc("/parent/{token}", s.ParentNotice).Methods("GET")
 
-	// ---- Any signed-in user (pages filter data by role inside the handler) ----
+	// ---- logged in (the handler shows data by role) ----
 	signedIn := r.PathPrefix("/").Subrouter()
 	signedIn.Use(auth.RequireLogin)
 	signedIn.HandleFunc("/", s.Dashboard).Methods("GET")
@@ -49,16 +51,22 @@ func Routes(s *handlers.Server) http.Handler {
 	signedIn.HandleFunc("/settings", s.SettingsPage).Methods("GET")
 	signedIn.HandleFunc("/settings/password", s.ChangePassword).Methods("POST")
 
-	// ---- Students only ----
+	// ---- students ----
 	student := signedIn.PathPrefix("/").Subrouter()
 	student.Use(auth.RequireRole(models.RoleStudent))
 	student.HandleFunc("/homework/submit", s.HomeworkSubmit).Methods("POST")
+	student.HandleFunc("/my-attendance", s.MyAttendancePage).Methods("GET")
+	student.HandleFunc("/my-attendance/face", s.MySaveFace).Methods("POST")
+	student.HandleFunc("/my-attendance/fingerprint", s.MySaveFinger).Methods("POST")
+	student.HandleFunc("/my-attendance/check-in", s.MyCheckIn).Methods("POST")
+	student.HandleFunc("/my-attendance/ask", s.MyAsk).Methods("POST")
 
-	// ---- Staff: admins and teachers ----
+	// ---- admin + teacher ----
 	staff := signedIn.PathPrefix("/").Subrouter()
 	staff.Use(auth.RequireRole(models.RoleAdmin, models.RoleTeacher))
 	staff.HandleFunc("/students", s.StudentsPage).Methods("GET")
 	staff.HandleFunc("/students/export", s.StudentsExport).Methods("GET")
+	staff.HandleFunc("/students/view", s.StudentProfile).Methods("GET")
 	staff.HandleFunc("/attendance", s.AttendancePage).Methods("GET")
 	staff.HandleFunc("/attendance/save", s.AttendanceSave).Methods("POST")
 	staff.HandleFunc("/attendance/camera", s.CameraPage).Methods("GET")
@@ -66,14 +74,17 @@ func Routes(s *handlers.Server) http.Handler {
 	staff.HandleFunc("/attendance/face/enroll", s.EnrollFace).Methods("POST")
 	staff.HandleFunc("/attendance/biometric/enroll", s.EnrollBiometric).Methods("POST")
 	staff.HandleFunc("/attendance/check-in", s.CheckIn).Methods("POST")
+	staff.HandleFunc("/attendance/face/remove", s.FaceRemove).Methods("POST")
+	staff.HandleFunc("/attendance/biometric/remove", s.FingerRemove).Methods("POST")
+	staff.HandleFunc("/attendance/requests", s.AttendanceRequestsPage).Methods("GET") // class teacher + admin (checked in handler)
+	staff.HandleFunc("/attendance/requests/decide", s.AttendanceRequestDecide).Methods("POST")
 	staff.HandleFunc("/marks", s.MarksPage).Methods("GET")
 	staff.HandleFunc("/marks/save", s.MarksSave).Methods("POST")
 	staff.HandleFunc("/homework/create", s.HomeworkCreate).Methods("POST")
 	staff.HandleFunc("/homework/grade", s.HomeworkGrade).Methods("POST")
 	staff.HandleFunc("/homework/delete", s.HomeworkDelete).Methods("POST")
-	staff.HandleFunc("/leaves/review", s.LeaveReview).Methods("POST") // teachers: student leaves only (checked in handler)
 
-	// ---- Admins only ----
+	// ---- admin ----
 	admin := signedIn.PathPrefix("/").Subrouter()
 	admin.Use(auth.RequireRole(models.RoleAdmin))
 	admin.HandleFunc("/students/create", s.StudentCreate).Methods("POST")
@@ -83,6 +94,9 @@ func Routes(s *handlers.Server) http.Handler {
 	admin.HandleFunc("/teachers/update", s.TeacherUpdate).Methods("POST")
 	admin.HandleFunc("/teachers/delete", s.TeacherDelete).Methods("POST")
 	admin.HandleFunc("/timetable/generate", s.TimetableGenerate).Methods("POST")
+	admin.HandleFunc("/timetable/generate-all", s.TimetableGenerateAll).Methods("POST")
+	admin.HandleFunc("/timetable/plan", s.TimetablePlan).Methods("POST")
+	admin.HandleFunc("/timetable/set", s.TimetableSetPeriod).Methods("POST")
 	admin.HandleFunc("/timetable/clear", s.TimetableClear).Methods("POST")
 	admin.HandleFunc("/fees", s.FeesPage).Methods("GET")
 	admin.HandleFunc("/fees/create", s.FeeCreate).Methods("POST")
@@ -90,14 +104,17 @@ func Routes(s *handlers.Server) http.Handler {
 	admin.HandleFunc("/fees/delete", s.FeeDelete).Methods("POST")
 	admin.HandleFunc("/notices/create", s.NoticeCreate).Methods("POST")
 	admin.HandleFunc("/notices/delete", s.NoticeDelete).Methods("POST")
+	admin.HandleFunc("/leaves/review", s.LeaveReview).Methods("POST") // only head teacher / admin approves
 	admin.HandleFunc("/leaves/cover", s.CoverPage).Methods("GET")
 	admin.HandleFunc("/leaves/cover/assign", s.CoverAssign).Methods("POST")
 	admin.HandleFunc("/leaves/cover/remove", s.CoverRemove).Methods("POST")
 	admin.HandleFunc("/settings/users/create", s.UserCreate).Methods("POST")
 	admin.HandleFunc("/settings/users/delete", s.UserDelete).Methods("POST")
+	admin.HandleFunc("/settings/users/password", s.UserResetPassword).Methods("POST")
+	admin.HandleFunc("/settings/users/role", s.UserSetRole).Methods("POST")
 	admin.HandleFunc("/settings/demo-reset", s.ResetDemo).Methods("POST")
 
-	// Outermost first: security headers on every response, then CSRF checks.
+	// security headers first, then the csrf check
 	return middleware.SecurityHeaders(middleware.CrossOriginProtection(r))
 }
 

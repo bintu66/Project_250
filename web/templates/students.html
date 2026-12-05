@@ -1,67 +1,91 @@
 {{define "content"}}
 <div class="page-head">
-  <div><h2>Students</h2><p>Search the directory, export rosters{{if .User.IsAdmin}}, and enroll or edit students{{end}}.</p></div>
+  <div>
+    <h2>Students</h2>
+    <p>{{if .Search}}{{len .Students}} found for "{{.Search}}"{{else}}{{len .Students}} in class {{.Class}}{{end}}</p>
+  </div>
+  <a class="btn" href="/students/export?class={{.Class}}&q={{.Search | urlquery}}">Download CSV</a>
 </div>
 
 {{if .User.IsAdmin}}
-<section class="card">
-  <div class="card-head"><h3>Enroll a student</h3></div>
-  <form method="POST" action="/students/create" class="card-body form-grid">
-    <div><label class="label" for="roll_no">Roll number *</label><input class="input" id="roll_no" name="roll_no" required maxlength="20" placeholder="e.g. 108"></div>
-    <div><label class="label" for="name">Full name *</label><input class="input" id="name" name="name" required maxlength="100" placeholder="e.g. Sumaiya Akter"></div>
-    <div><label class="label" for="class">Class *</label><input class="input" id="class" name="class" required maxlength="20" placeholder="e.g. 10"></div>
-    <div><label class="label" for="section">Section</label><input class="input" id="section" name="section" maxlength="10" value="A"></div>
-    <div><label class="label" for="parent_phone">Parent phone</label><input class="input" id="parent_phone" name="parent_phone" maxlength="20" pattern="[0-9 +\-]{6,20}" title="Digits, spaces, + and - only" placeholder="01700-000000"></div>
-    <div><button type="submit" class="btn btn-primary w-full">Enroll</button></div>
+<details class="card add-box" {{if not .Students}}{{if not .Search}}open{{end}}{{end}}>
+  <summary class="card-head"><h3>+ Add a student</h3></summary>
+  <form method="POST" action="/students/create" class="card-body stack" id="add-student">
+    <div class="form-grid">
+      <div class="span-2"><label class="label" for="name">Full name</label><input class="input" id="name" name="name" required maxlength="100" autocomplete="off"></div>
+      <div><label class="label" for="gender">Gender</label>
+        <select class="input" id="gender" name="gender"><option>Male</option><option>Female</option></select></div>
+      <div><label class="label" for="birth_date">Birth date</label><input class="input" id="birth_date" name="birth_date" type="date" min="1990-01-01" max="{{.Today}}"></div>
+      <div><label class="label" for="class">Class</label>
+        <select class="input" id="class" name="class">{{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{end}}</select></div>
+      <div><label class="label" for="section">Section</label>
+        <select class="input" id="section" name="section">{{range .Sections}}<option>{{.}}</option>{{end}}</select></div>
+      <div><label class="label" for="roll_no">Roll</label><input class="input" id="roll_no" name="roll_no" type="number" min="1" max="9999" required></div>
+      <div><label class="label" for="blood_group">Blood group</label>
+        <select class="input" id="blood_group" name="blood_group"><option value="">Not known</option>{{range .BloodGroups}}<option>{{.}}</option>{{end}}</select></div>
+      <div class="span-2"><label class="label" for="guardian_name">Guardian's name</label><input class="input" id="guardian_name" name="guardian_name" maxlength="100" autocomplete="off"></div>
+      <div><label class="label" for="parent_phone">Guardian's phone</label><input class="input" id="parent_phone" name="parent_phone" maxlength="20" pattern="[0-9 +\-]{6,20}" title="Digits, spaces, + and - only" inputmode="tel"></div>
+      <div class="span-all"><label class="label" for="address">Address</label><input class="input" id="address" name="address" maxlength="200" autocomplete="off"></div>
+    </div>
+
+    <label class="check"><input type="checkbox" name="make_login" id="make_login" checked> Make a login for this student</label>
+    <div class="form-grid" id="login-fields">
+      <div><label class="label" for="password">Password</label><input class="input" id="password" name="password" type="text" minlength="6" maxlength="72" autocomplete="off">
+        <p class="hint">At least 6 characters. The user ID (like s1145) is made by itself and shown after saving.</p></div>
+    </div>
+
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Add student</button></div>
   </form>
-</section>
+</details>
+<script>
+  // roll = next free roll of the chosen class + section
+  (() => {
+    const nextRolls = {{.NextRolls}};
+    const f = document.getElementById('add-student');
+    const roll = f.querySelector('#roll_no');
+    const cls = f.elements['class'], sec = f.elements['section'];
+    const fillRoll = () => { roll.value = nextRolls[cls.value + '-' + sec.value] || 1; };
+    cls.addEventListener('change', fillRoll);
+    sec.addEventListener('change', fillRoll);
+    fillRoll();
+
+    const box = f.querySelector('#make_login'), fields = f.querySelector('#login-fields');
+    const syncLogin = () => {
+      fields.hidden = !box.checked;
+      f.elements['password'].required = box.checked;
+    };
+    box.addEventListener('change', syncLogin);
+    syncLogin();
+  })();
+</script>
 {{end}}
 
 <section class="card">
   <div class="card-head">
-    <form method="GET" action="/students" class="flex gap-2 w-full sm:max-w-md">
-      <input class="input" type="search" name="q" value="{{.Search}}" placeholder="Search name, roll, class or phone" aria-label="Search students">
+    <nav class="tabs" aria-label="Class">
+      <span class="tabs-label">Class</span>
+      {{range .Classes}}<a href="/students?class={{.}}" class="{{if and (eq . $.Class) (not $.Search)}}on{{end}}">{{.}}</a>{{end}}
+    </nav>
+    <form method="GET" action="/students" class="row">
+      <input type="hidden" name="class" value="{{.Class}}">
+      <input class="input" type="search" name="q" value="{{.Search}}" placeholder="Find by name, guardian or phone" aria-label="Find a student in any class by name, roll, guardian or phone" style="width: 220px">
       <button type="submit" class="btn">Search</button>
-      {{if .Search}}<a href="/students" class="btn">Clear</a>{{end}}
+      {{if .Search}}<a href="/students?class={{.Class}}" class="btn">Clear</a>{{end}}
     </form>
-    <a class="btn" href="/students/export{{if .Search}}?q={{.Search | urlquery}}{{end}}">Export CSV</a>
   </div>
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Roll</th><th>Name</th><th>Class</th><th>Parent phone</th><th>Demo check-in</th>{{if .User.IsAdmin}}<th class="num">Actions</th>{{end}}</tr></thead>
+    <thead><tr><th>Class</th><th class="num">Roll</th><th>Name</th><th>Guardian</th><th>Phone</th></tr></thead>
     <tbody>
     {{range .Students}}
       <tr>
-        <td class="mono">{{.RollNo}}</td>
-        <td class="strong"><a class="hover:underline" href="/report-card?student_id={{.ID}}">{{.Name}}</a></td>
         <td>{{.Class}}-{{.Section}}</td>
-        <td class="tabular-nums">{{if .ParentPhone}}{{.ParentPhone}}{{else}}<span class="text-muted">–</span>{{end}}</td>
-        <td>{{if .HasFace}}<span class="badge badge-info">camera</span>{{end}} {{if .HasBiometric}}<span class="badge badge-info">fingerprint</span>{{end}}</td>
-        {{if $.User.IsAdmin}}
-        <td class="num">
-          <div class="inline-flex items-start gap-1">
-            <details class="inline-edit text-left">
-              <summary class="btn btn-sm">Edit</summary>
-              <form method="POST" action="/students/update" class="inline-edit-body space-y-2">
-                <input type="hidden" name="id" value="{{.ID}}">
-                <label class="label">Name<input class="input" name="name" value="{{.Name}}" required maxlength="100"></label>
-                <div class="grid grid-cols-2 gap-2">
-                  <label class="label">Class<input class="input" name="class" value="{{.Class}}" required maxlength="20"></label>
-                  <label class="label">Section<input class="input" name="section" value="{{.Section}}" maxlength="10"></label>
-                </div>
-                <label class="label">Parent phone<input class="input" name="parent_phone" value="{{.ParentPhone}}" maxlength="20" pattern="[0-9 +\-]{6,20}"></label>
-                <button type="submit" class="btn btn-primary w-full">Save changes</button>
-              </form>
-            </details>
-            <form method="POST" action="/students/delete" data-confirm="Delete {{.Name}}? Their attendance, marks, fees and homework will also be deleted.">
-              <input type="hidden" name="id" value="{{.ID}}">
-              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
-            </form>
-          </div>
-        </td>
-        {{end}}
+        <td class="num">{{.RollNo}}</td>
+        <td><a class="btn-link" href="/students/view?id={{.ID}}">{{.Name}}</a></td>
+        <td>{{if .GuardianName}}{{.GuardianName}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if .ParentPhone}}{{.ParentPhone}}{{else}}<span class="text-muted">–</span>{{end}}</td>
       </tr>
     {{else}}
-      <tr><td colspan="6" class="empty">{{if .Search}}No students match "{{.Search}}".{{else}}No students yet.{{if .User.IsAdmin}} Enroll the first one above.{{end}}{{end}}</td></tr>
+      <tr><td colspan="5" class="empty">{{if .Search}}Nobody matches "{{.Search}}".{{else}}No students in this class yet.{{end}}</td></tr>
     {{end}}
     </tbody>
   </table></div>

@@ -1,6 +1,6 @@
--- 001_init.sql: the full schema.
--- Rules that must never be broken are enforced HERE (constraints), not only in Go,
--- so even a buggy handler cannot store impossible data.
+-- 001: all tables.
+-- important rules are CHECKs / UNIQUEs here too, not only in go,
+-- so even if a handler has a bug the db wont save wrong data
 
 CREATE TABLE students (
     id               SERIAL PRIMARY KEY,
@@ -22,8 +22,8 @@ CREATE TABLE teachers (
     subject TEXT NOT NULL
 );
 
--- A login account. Students and teachers are linked to their record, so the app
--- always knows WHICH student is asking (this is what access control relies on).
+-- logins. student / teacher logins point to their row, so we always
+-- know which student is asking (access checks use this)
 CREATE TABLE users (
     id            SERIAL PRIMARY KEY,
     username      TEXT NOT NULL UNIQUE,
@@ -31,7 +31,7 @@ CREATE TABLE users (
     role          TEXT NOT NULL CHECK (role IN ('admin', 'teacher', 'student')),
     student_id    INT REFERENCES students(id) ON DELETE CASCADE,
     teacher_id    INT REFERENCES teachers(id) ON DELETE CASCADE,
-    -- Bumped on password change: every token issued before that stops working.
+    -- +1 on password change, so old tokens stop working
     token_version INT NOT NULL DEFAULT 1,
     CHECK ((role = 'student') = (student_id IS NOT NULL)),
     CHECK ((role = 'teacher') = (teacher_id IS NOT NULL))
@@ -59,7 +59,7 @@ CREATE TABLE marks (
     UNIQUE (student_id, subject, exam_type)
 );
 
--- Weekly routine. Period times live in Go (services/timetable.go).
+-- weekly routine. period times are in go (services/timetable.go)
 CREATE TABLE timetable (
     id         SERIAL PRIMARY KEY,
     class      TEXT NOT NULL,
@@ -78,8 +78,7 @@ CREATE TABLE fees (
     amount      NUMERIC(10,2) NOT NULL CHECK (amount > 0),
     paid_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
     due_date    DATE NOT NULL,
-    -- Status (paid/partial/pending) is NOT stored: it is calculated from the amounts,
-    -- so it can never disagree with them.
+    -- status (paid/partial/pending) is not saved, it comes from the amounts
     CHECK (paid_amount >= 0 AND paid_amount <= amount)
 );
 
@@ -102,8 +101,7 @@ CREATE TABLE assignments (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- No row = not submitted yet. That avoids pre-creating "pending" rows that go stale
--- when a student joins the class later.
+-- no row = not submitted yet (so new students dont need empty rows)
 CREATE TABLE assignment_submissions (
     id              SERIAL PRIMARY KEY,
     assignment_id   INT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
@@ -116,8 +114,7 @@ CREATE TABLE assignment_submissions (
     UNIQUE (assignment_id, student_id)
 );
 
--- A leave belongs to exactly one student OR one teacher (real foreign keys,
--- so deleting a student also removes their leave requests).
+-- a leave is of one student OR one teacher (deleting the person deletes it too)
 CREATE TABLE leaves (
     id          SERIAL PRIMARY KEY,
     student_id  INT REFERENCES students(id) ON DELETE CASCADE,
@@ -132,7 +129,7 @@ CREATE TABLE leaves (
     CHECK (end_date >= start_date)
 );
 
--- Substitute (cover) teachers for an absent teacher's lessons on a given date.
+-- cover teachers for the classes of an absent teacher on a date
 CREATE TABLE substitutions (
     id                    SERIAL PRIMARY KEY,
     leave_id              INT NOT NULL REFERENCES leaves(id) ON DELETE CASCADE,

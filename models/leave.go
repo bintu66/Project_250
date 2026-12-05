@@ -1,9 +1,9 @@
 package models
 
-// Leave is a leave request from one student or one teacher.
+// Leave is a leave request of a student or a teacher
 type Leave struct {
 	ID            int
-	StudentID     int // exactly one of StudentID / TeacherID is set
+	StudentID     int // only one of these is set
 	TeacherID     int
 	ApplicantName string
 	ApplicantInfo string // "Class 10-A" or the teacher's subject
@@ -14,10 +14,9 @@ type Leave struct {
 	ReviewedBy    string
 	CreatedAt     string
 
-	// Cover progress for approved teacher leaves.
+	// cover progress (teacher leaves only)
 	LessonsToCover int
 	LessonsCovered int
 }
 
-// IsTeacherLeave reports whether the applicant is a teacher.
 func (l Leave) IsTeacherLeave() bool { return l.TeacherID != 0 }

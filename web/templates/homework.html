@@ -1,60 +1,81 @@
 {{define "content"}}
 <div class="page-head">
-  <div><h2>Homework</h2>
-    <p>{{if .User.IsStudent}}Assignments for class {{.Class}}. Open one to submit your answer.{{else}}Set homework for a class and follow who has handed it in.{{end}}</p></div>
-  {{if .User.IsStaff}}
-  <form method="GET" action="/homework" class="flex items-end gap-2">
-    <div><label class="label" for="filter">Class</label>
-      <select class="input" id="filter" name="class"><option value="">All classes</option>{{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{end}}</select></div>
-    <button type="submit" class="btn">Filter</button>
-  </form>
-  {{end}}
+  <div><h2>Homework</h2>{{if .User.IsStudent}}<p>Class {{.Class}}. Open one to give your answer.</p>{{else if .Class}}<p>Class {{.Class}}</p>{{end}}</div>
+  {{if and .MyClasses (not .Give)}}<a class="btn btn-primary" href="/homework?class={{.Class}}&give=1#add-homework">Give homework</a>{{end}}
 </div>
 
-{{if .User.IsStaff}}
-<section class="card">
-  <div class="card-head"><h3>Set homework</h3></div>
-  <form method="POST" action="/homework/create" class="card-body space-y-3">
-    <div class="form-grid">
-      <div style="grid-column: span 2"><label class="label" for="title">Title *</label><input class="input" id="title" name="title" required maxlength="150"></div>
-      <div><label class="label" for="hw-class">Class *</label>
-        <select class="input" id="hw-class" name="class" required>{{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{end}}</select></div>
-      <div><label class="label" for="hw-subject">Subject *</label>
-        <select class="input" id="hw-subject" name="subject" required>{{range .Subjects}}<option value="{{.}}">{{.}}</option>{{end}}</select></div>
-      <div><label class="label" for="due">Due date *</label><input class="input" type="date" id="due" name="due_date" value="{{.DefaultDue}}" min="{{.Today}}" required></div>
-    </div>
-    <div><label class="label" for="desc">Instructions</label><textarea class="input" id="desc" name="description" maxlength="2000"></textarea></div>
-    <button type="submit" class="btn btn-primary">Assign</button>
-  </form>
-</section>
+{{if and .User.IsStaff (not .MyClasses)}}
+<section class="card"><p class="empty">You don't teach any class yet. The head teacher sets who teaches what on the Routine page.</p></section>
 {{end}}
 
+{{if and .MyClasses .Give}}
 <section class="card">
+  <div class="card-head"><h3>Give new homework</h3><a class="btn-link text-sm" href="/homework?class={{.Class}}">Cancel</a></div>
+  <form method="POST" action="/homework/create" class="card-body stack" id="add-homework">
+    <div class="form-grid">
+      <div class="span-2"><label class="label" for="title">Title</label><input class="input" id="title" name="title" required maxlength="150" autocomplete="off"></div>
+      <div><label class="label" for="hw-class">Class</label>
+        <select class="input" id="hw-class" name="class">{{range .MyClasses}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{end}}</select></div>
+      <div><label class="label" for="hw-subject">Subject</label><select class="input" id="hw-subject" name="subject"></select></div>
+      <div><label class="label" for="due">Due date</label><input class="input" type="date" id="due" name="due_date" value="{{.DefaultDue}}" min="{{.Today}}" required></div>
+    </div>
+    <div><label class="label" for="desc">What to do</label><textarea class="input" id="desc" name="description" maxlength="2000"></textarea></div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Give homework</button></div>
+  </form>
+</section>
+<script>
+  // only show the subjects of the picked class
+  (() => {
+    const subjects = {{.SubjectsByClass}};
+    const cls = document.getElementById('hw-class'), sub = document.getElementById('hw-subject');
+    const fill = () => {
+      sub.innerHTML = '';
+      (subjects[cls.value] || []).forEach((s) => sub.add(new Option(s, s)));
+    };
+    cls.addEventListener('change', fill);
+    fill();
+  })();
+</script>
+{{end}}
+
+{{if .Class}}
+<section class="card">
+  {{if .User.IsStaff}}
+  <div class="card-head">
+    <nav class="tabs" aria-label="Class">
+      <span class="tabs-label">Class</span>
+      {{range .MyClasses}}<a href="/homework?class={{.}}" class="{{if eq . $.Class}}on{{end}}">{{.}}</a>{{end}}
+    </nav>
+  </div>
+  {{end}}
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Assignment</th><th>Class</th><th>Due</th>
-      {{if .User.IsStudent}}<th>My status</th>{{else}}<th class="num">Handed in</th><th class="num">Graded</th><th class="num">Actions</th>{{end}}</tr></thead>
+    <thead><tr><th>Homework</th><th>Class</th><th>Due</th>
+      {{if .User.IsStudent}}<th>Status</th>{{else}}<th class="num">Given in</th><th class="num">Checked</th><th class="num"></th>{{end}}</tr></thead>
     <tbody>
     {{range .Assignments}}
       <tr>
         <td><a class="btn-link" href="/homework/detail?id={{.ID}}">{{.Title}}</a><br><span class="text-muted">{{.Subject}}</span></td>
         <td>{{.Class}}</td>
-        <td class="tabular-nums">{{.DueDate}} {{if lt .DueDate $.Today}}<span class="badge badge-muted">closed</span>{{end}}</td>
+        <td>{{.DueDate}} {{if lt .DueDate $.Today}}<span class="badge badge-muted">closed</span>{{end}}</td>
         {{if $.User.IsStudent}}
-        <td>{{if eq .MyStatus "graded"}}<span class="badge badge-ok">graded: {{.MyGrade}}</span>{{else if eq .MyStatus "submitted"}}<span class="badge badge-info">submitted</span>{{else if lt .DueDate $.Today}}<span class="badge badge-bad">missed</span>{{else}}<span class="badge badge-warn">to do</span>{{end}}</td>
+        <td>{{if eq .MyStatus "graded"}}<span class="badge badge-ok">checked: {{.MyGrade}}</span>{{else if eq .MyStatus "submitted"}}<span class="badge badge-info">given</span>{{else if lt .DueDate $.Today}}<span class="badge badge-bad">missed</span>{{else}}<span class="badge badge-warn">to do</span>{{end}}</td>
         {{else}}
-        <td class="num">{{.Submitted}} / {{.ClassSize}}{{if and (lt .DueDate $.Today) .Pending}} <span class="text-bad">({{.Pending}} missing)</span>{{end}}</td>
+        <td class="num">{{.Submitted}} / {{.ClassSize}}{{if and (lt .DueDate $.Today) .Pending}} <span class="text-bad">({{.Pending}} missed)</span>{{end}}</td>
         <td class="num">{{.Graded}}</td>
         <td class="num">
-          <form method="POST" action="/homework/delete" data-confirm="Delete '{{.Title}}' and all its submissions?" class="inline">
+          {{if index $.Mine (print .Class "|" .Subject)}}
+          <form method="POST" action="/homework/delete" data-confirm="Delete '{{.Title}}' and all answers to it?">
             <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn btn-sm btn-danger">Delete</button>
           </form>
+          {{end}}
         </td>
         {{end}}
       </tr>
     {{else}}
-      <tr><td colspan="6" class="empty">No homework yet.</td></tr>
+      <tr><td colspan="6" class="empty">No homework for class {{.Class}} yet.</td></tr>
     {{end}}
     </tbody>
   </table></div>
 </section>
+{{end}}
 {{end}}

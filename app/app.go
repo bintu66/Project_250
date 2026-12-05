@@ -1,5 +1,4 @@
-// Package app wires everything together. Both entry points use it:
-// main.go (a normal server, used locally and in Docker) and api/index.go (Vercel).
+// Package app puts everything together. used by main.go and api/index.go
 package app
 
 import (
@@ -12,14 +11,13 @@ import (
 	"school-monitor/handlers"
 )
 
-// App is a ready-to-serve application.
 type App struct {
 	Config  config.Config
 	Handler http.Handler
 }
 
-// New loads the configuration, connects to the database, applies migrations,
-// makes sure an admin exists, loads demo data in demo mode, and builds the router.
+// New: read config, connect db, run migrations, make admin,
+// load demo data (in demo mode) and make the router
 func New() (*App, error) {
 	cfg, err := config.Load()
 	if err != nil {
@@ -28,7 +26,7 @@ func New() (*App, error) {
 	return NewWithConfig(cfg)
 }
 
-// NewWithConfig is New with an explicit configuration (used by tests).
+// NewWithConfig is New but with a given config (tests use it)
 func NewWithConfig(cfg config.Config) (*App, error) {
 	if err := db.Open(cfg.DatabaseURL, cfg.Location.String(), cfg.DBMaxConns); err != nil {
 		return nil, err

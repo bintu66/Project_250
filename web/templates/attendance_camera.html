@@ -1,55 +1,64 @@
 {{define "content"}}
 <div class="page-head">
-  <div><h2>Camera check-in <span class="badge badge-warn align-middle">Demo</span></h2>
-    <p>Shows how webcam attendance would work. It compares a 16×16 grayscale snapshot, so it is <strong>not real face recognition</strong>: a production system would use a trained face model.</p></div>
-  <nav class="inline-flex gap-1 card p-1 text-xs" aria-label="Attendance mode">
-    <a href="/attendance" class="btn btn-sm">Manual</a>
-    <a href="/attendance/camera" class="btn btn-sm btn-primary">Camera (demo)</a>
-    <a href="/attendance/biometric" class="btn btn-sm">Fingerprint (demo)</a>
-  </nav>
+  <div>
+    <h2>Face check-in</h2>
+    <p>Open this on the classroom computer. Students look at the camera and get marked: present before 9:00, late after.</p>
+  </div>
+  {{template "attendance-tabs" .}}
 </div>
 
-<section class="card stats">
-  <div class="stat"><p class="k">Signatures enrolled</p><p class="v" id="faceCount">{{.FaceCount}}</p></div>
-  <div class="stat"><p class="k">Checked in by camera today</p><p class="v" id="markedCount">{{.CameraMarked}}</p></div>
-</section>
+{{if not .Classes}}
+<section class="card"><p class="empty">You do not teach any class yet. The head teacher sets this on the Routine page.</p></section>
+{{else}}
+<form method="GET" action="/attendance/camera" class="card card-body row-end">
+  <div><label class="label" for="class">Class</label>
+    <select class="input" id="class" name="class" data-autosubmit>{{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{end}}</select></div>
+  <button type="submit" class="btn">Open</button>
+  <p class="text-sm text-muted">{{.FaceCount}} of {{len .Roster}} faces saved</p>
+</form>
 
-<div class="grid gap-6 lg:grid-cols-2">
+<div class="grid-2">
   <section class="card">
     <div class="card-head"><h3>Camera</h3><span class="text-xs text-muted" id="cameraStatus">Camera off</span></div>
-    <div class="card-body space-y-4">
-      <div class="rounded-md overflow-hidden flex items-center justify-center" style="aspect-ratio: 4/3; background: var(--surface-2); border: 1px solid var(--border)">
-        <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
-        <p id="cameraPlaceholder" class="text-sm text-muted p-6 text-center">Press "Start camera". The browser will ask for permission (camera needs HTTPS or localhost).</p>
+    <div class="card-body stack">
+      <div class="camera-frame">
+        <video id="cameraVideo" autoplay playsinline muted class="hidden"></video>
+        <p id="cameraPlaceholder" class="text-muted text-sm" style="padding: 20px; text-align: center">Press "Start camera" and allow it in the browser.</p>
       </div>
       <canvas id="captureCanvas" width="16" height="16" class="hidden"></canvas>
-      <div class="flex flex-wrap gap-2">
+      <div class="row">
         <button type="button" class="btn" id="startCameraBtn">Start camera</button>
         <button type="button" class="btn btn-primary" id="matchBtn">Scan and check in</button>
       </div>
-      <div class="form-grid">
-        <div>
-          <label class="label" for="enrollStudent">Enroll a student</label>
-          <select class="input" id="enrollStudent">
-            {{range .Roster}}<option value="{{.ID}}">{{.Name}} ({{.RollNo}}, class {{.Class}})</option>{{end}}
-          </select>
-        </div>
-        <div><button type="button" class="btn w-full" id="enrollBtn">Capture signature</button></div>
+      <div class="row-end">
+        <div style="flex: 1"><label class="label" for="enrollStudent">Save the face of</label>
+          <select class="input" id="enrollStudent">{{range .Roster}}<option value="{{.ID}}">{{.RollNo}}. {{.Name}}</option>{{end}}</select></div>
+        <button type="button" class="btn" id="enrollBtn">Save face</button>
       </div>
       <div id="cameraFeedback" class="alert hidden" role="status"></div>
+      <p class="hint">Only a demo of the idea: it compares a tiny 16×16 grey picture, real face recognition needs a trained model.</p>
     </div>
   </section>
 
   <section class="card">
-    <div class="card-head"><h3>Today ({{.Today}})</h3></div>
-    <div class="table-wrap" style="max-height: 32rem"><table class="table">
-      <thead><tr><th>Student</th><th>Signature</th><th>Status</th></tr></thead>
+    <div class="card-head"><h3>Class {{.Class}} today</h3></div>
+    <div class="table-wrap scroll-box"><table class="table">
+      <thead><tr><th class="num">Roll</th><th>Student</th><th>Face</th><th>Today</th></tr></thead>
       <tbody>
       {{range .Roster}}
         <tr>
-          <td class="strong">{{.Name}}<br><span class="mono">{{.RollNo}} · class {{.Class}}</span></td>
-          <td><span id="enrolled-{{.ID}}" class="badge {{if .FaceSignature}}badge-ok{{else}}badge-muted{{end}}">{{if .FaceSignature}}enrolled{{else}}none{{end}}</span></td>
-          <td><span id="status-{{.ID}}" class="badge {{if eq .TodayStatus "present" "late"}}badge-ok{{else if .TodayStatus}}badge-muted{{else}}badge-muted{{end}}">{{if .TodayStatus}}{{.TodayStatus}}{{if .TodayMethod}} ({{.TodayMethod}}){{end}}{{else}}not marked{{end}}</span></td>
+          <td class="num">{{.RollNo}}</td>
+          <td class="strong">{{.Name}}</td>
+          <td>
+            <span id="enrolled-{{.ID}}" class="badge {{if .FaceSignature}}badge-ok{{else}}badge-muted{{end}}">{{if .FaceSignature}}saved{{else}}none{{end}}</span>
+            {{if .FaceSignature}}
+            <form method="POST" action="/attendance/face/remove" class="inline" data-confirm="Remove the saved face of {{.Name}}? It can be saved again after.">
+              <input type="hidden" name="student_id" value="{{.ID}}"><input type="hidden" name="class" value="{{$.Class}}">
+              <button type="submit" class="btn-link text-xs">remove</button>
+            </form>
+            {{end}}
+          </td>
+          <td><span id="status-{{.ID}}" class="badge {{if eq .TodayStatus "present" "late"}}badge-ok{{else if eq .TodayStatus "absent"}}badge-bad{{else}}badge-muted{{end}}">{{if .TodayStatus}}{{.TodayStatus}}{{if .TodayMethod}} · {{howName .TodayMethod}}{{end}}{{else}}not marked{{end}}</span></td>
         </tr>
       {{end}}
       </tbody>
@@ -59,4 +68,5 @@
 
 <script id="rosterData" type="application/json">{{.Roster}}</script>
 <script src="/static/js/camera_attendance.js" defer></script>
+{{end}}
 {{end}}

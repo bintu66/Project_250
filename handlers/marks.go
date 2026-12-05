@@ -13,28 +13,35 @@ import (
 	"school-monitor/services"
 )
 
-// MarksPage shows the marks entry sheet for a class, subject and exam (staff only).
+// MarksPage: marks sheet for a class + subject + exam.
+// a teacher only gets the classes and subjects they teach
 func (s *Server) MarksPage(w http.ResponseWriter, r *http.Request) {
+	user := middleware.CurrentUser(r)
 	q := r.URL.Query()
-	classes, err := db.Classes()
+	classes, err := classesWithSubjects(user)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	subjects, err := db.Subjects()
+	data := map[string]any{"Classes": classes, "ExamTypes": models.ExamTypes}
+	if len(classes) == 0 {
+		s.render(w, r, "marks_entry.html", "Marks", data)
+		return
+	}
+	class, err := startClass(user, classes, q.Get("class"))
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	class, subject, exam := q.Get("class"), q.Get("subject"), q.Get("exam")
-	if class == "" && len(classes) > 0 {
-		class = classes[0]
+	subjects, err := subjectsFor(user, class)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
 	}
-	if subject == "" && len(subjects) > 0 {
-		subject = subjects[0]
-	}
+	subject := pick(subjects, q.Get("subject"))
+	exam := q.Get("exam")
 	if !models.IsValidExamType(exam) {
-		exam = "midterm"
+		exam = "half_yearly"
 	}
 
 	sheet, err := db.MarkSheet(class, subject, exam)
@@ -42,36 +49,48 @@ func (s *Server) MarksPage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	maxScore := 100.0
+	maxScore := models.ExamMax(exam)
 	for _, row := range sheet {
 		if row.HasScore {
-			maxScore = row.MaxScore // keep the max score used for this exam before
+			maxScore = row.MaxScore // use the max score that was used before
 			break
 		}
 	}
-	s.render(w, r, "marks_entry.html", "Marks", map[string]any{
-		"Classes": classes, "Subjects": subjects, "ExamTypes": models.ExamTypes,
-		"Class": class, "Subject": subject, "Exam": exam, "Sheet": sheet, "MaxScore": maxScore,
-	})
+	data["Subjects"], data["Class"], data["Subject"], data["Exam"] = subjects, class, subject, exam
+	data["Sheet"], data["MaxScore"] = sheet, maxScore
+	s.render(w, r, "marks_entry.html", "Marks", data)
 }
 
-// MarksSave validates every score first and saves nothing if any is wrong,
-// so a typo never leaves half a class updated (staff only).
+// MarksSave checks every score first and saves nothing if one is wrong,
+// so a typo never leaves half the class saved
 func (s *Server) MarksSave(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		redirectErr(w, r, "/marks", "The form could not be read.")
 		return
 	}
+	user := middleware.CurrentUser(r)
 	class, subject, exam := r.FormValue("class"), strings.TrimSpace(r.FormValue("subject")), r.FormValue("exam")
 	back := query("/marks", "class", class, "subject", subject, "exam", exam)
 
-	if subject == "" || !models.IsValidExamType(exam) {
-		redirectErr(w, r, back, "Choose a subject and exam type.")
+	if !models.ClassHasSubject(class, subject) || !models.IsValidExamType(exam) {
+		redirectErr(w, r, "/marks", "Choose a class, subject and exam from the lists.")
+		return
+	}
+	if ok, err := canTeach(user, class, subject); err != nil {
+		s.serverError(w, r, err)
+		return
+	} else if !ok {
+		redirectErr(w, r, "/marks", "You do not teach "+subject+" in class "+class+".")
+		return
+	}
+	inClass, err := db.StudentIDsInClass(class)
+	if err != nil {
+		s.serverError(w, r, err)
 		return
 	}
 	maxScore, err := strconv.ParseFloat(r.FormValue("max_score"), 64)
 	if err != nil || maxScore <= 0 || maxScore > 1000 {
-		redirectErr(w, r, back, "Maximum score must be a number between 1 and 1000.")
+		redirectErr(w, r, back, "Full marks must be a number between 1 and 1000.")
 		return
 	}
 
@@ -82,7 +101,7 @@ func (s *Server) MarksSave(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		id, ok := positiveInt(idText)
-		if !ok || len(values) != 1 {
+		if !ok || len(values) != 1 || !inClass[id] {
 			redirectErr(w, r, back, "The sheet was not valid; nothing was saved.")
 			return
 		}
@@ -106,36 +125,54 @@ func (s *Server) MarksSave(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, back, "Marks saved.")
 }
 
-// ReportCardPage shows a printable report card.
-// A student can only ever see their own card: the ID in the URL is ignored for them.
+// ReportCardPage. a student always gets their OWN card, the id in the url is ignored
 func (s *Server) ReportCardPage(w http.ResponseWriter, r *http.Request) {
 	user := middleware.CurrentUser(r)
 	exam := r.URL.Query().Get("exam")
 	if !models.IsValidExamType(exam) {
-		exam = "midterm"
+		exam = "half_yearly"
 	}
 
 	studentID, ok := positiveInt(r.URL.Query().Get("student_id"))
 	if user.IsStudent() {
 		studentID, ok = user.StudentID, true
 	}
-	if !ok {
-		// Staff without a chosen student: show the picker.
-		students, err := db.ListStudents("")
+	var student models.Student
+	var err error
+	if ok {
+		student, err = db.StudentByID(studentID)
+		if errors.Is(err, db.ErrNotFound) {
+			s.NotFound(w, r)
+			return
+		} else if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
+
+	data := map[string]any{"Exam": exam, "ExamTypes": models.ExamTypes, "PassMark": services.PassMark}
+	if user.IsStaff() {
+		// staff pick a class, then a student of that class
+		class := r.URL.Query().Get("class")
+		if ok && class != "" && class != student.Class {
+			ok = false // class was changed: pick again from the new class
+		}
+		if ok {
+			class = student.Class
+		}
+		if class, err = startClass(user, models.Classes, class); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		students, err := db.ListStudents(class, "")
 		if err != nil {
 			s.serverError(w, r, err)
 			return
 		}
-		s.render(w, r, "report_card.html", "Report Cards", map[string]any{"Students": students, "Exam": exam, "ExamTypes": models.ExamTypes})
-		return
+		data["Students"], data["Class"], data["Classes"] = students, class, models.Classes
 	}
-
-	student, err := db.StudentByID(studentID)
-	if errors.Is(err, db.ErrNotFound) {
-		s.NotFound(w, r)
-		return
-	} else if err != nil {
-		s.serverError(w, r, err)
+	if !ok {
+		s.render(w, r, "report_card.html", "Report Cards", data)
 		return
 	}
 	results, err := db.StudentResults(studentID, exam)
@@ -156,14 +193,6 @@ func (s *Server) ReportCardPage(w http.ResponseWriter, r *http.Request) {
 		card.AttendanceRate = services.Round1(services.Percent(float64(attended), float64(counted)))
 	}
 
-	data := map[string]any{"Card": card, "Exam": exam, "ExamTypes": models.ExamTypes, "PassMark": services.PassMark}
-	if user.IsStaff() {
-		students, err := db.ListStudents("")
-		if err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-		data["Students"] = students
-	}
+	data["Card"] = card
 	s.render(w, r, "report_card.html", "Report Card: "+student.Name, data)
 }

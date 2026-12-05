@@ -1,5 +1,4 @@
-// Package db is the only place that talks SQL. Handlers call these functions
-// and never build queries themselves.
+// Package db is the only place with sql. handlers just call these functions
 package db
 
 import (
@@ -19,18 +18,15 @@ import (
 	"github.com/jackc/pgx/v5/stdlib" // adapts pgx to Go's standard database/sql
 )
 
-// DB is the shared connection pool, opened once at startup.
-// *sql.DB is safe for concurrent use by many requests.
+// DB is the connection pool, opened once at start (safe to share)
 var DB *sql.DB
 
-// ErrNotFound is returned when a looked-up row does not exist.
 var ErrNotFound = errors.New("not found")
 
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
 
-// Open connects to PostgreSQL and checks the connection works.
-// timezone makes now() and timestamps use the school's local time.
+// Open connects to postgres. timezone makes now() use school time
 func Open(url, timezone string, maxConns int) error {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
@@ -40,7 +36,7 @@ func Open(url, timezone string, maxConns int) error {
 	conn := stdlib.OpenDB(*cfg)
 	conn.SetMaxOpenConns(maxConns)
 	conn.SetMaxIdleConns(maxConns)
-	conn.SetConnMaxIdleTime(5 * time.Minute) // hosted databases close idle connections
+	conn.SetConnMaxIdleTime(5 * time.Minute) // hosted dbs close idle connections
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -52,10 +48,9 @@ func Open(url, timezone string, maxConns int) error {
 	return nil
 }
 
-// Migrate applies every migrations/NNN_name.sql file that has not run yet,
-// in file-name order, each inside its own transaction.
-// The schema_migrations table remembers which files have already been applied,
-// so changing the schema later is just "add 002_something.sql".
+// Migrate runs every migrations/NNN_name.sql that did not run yet, in order,
+// each in its own transaction. schema_migrations remembers what already ran,
+// so to change the schema just add a new file
 func Migrate() error {
 	if _, err := DB.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
 		version    TEXT PRIMARY KEY,
@@ -105,14 +100,22 @@ func Migrate() error {
 	return nil
 }
 
-// IsUniqueViolation reports whether err came from a UNIQUE constraint,
-// so handlers can show "already exists" instead of a generic error.
+// IsUniqueViolation: error came from a UNIQUE (so we can say "already exists")
 func IsUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-// IsCheckViolation reports whether err came from a CHECK constraint.
+// ConstraintName tells which constraint failed, like "users_username_key"
+func ConstraintName(err error) string {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.ConstraintName
+	}
+	return ""
+}
+
+// IsCheckViolation: error came from a CHECK
 func IsCheckViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23514"

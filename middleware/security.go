@@ -7,29 +7,27 @@ import (
 	"time"
 )
 
-// SecurityHeaders adds standard browser protections to every response.
+// SecurityHeaders adds the usual browser protection headers
 func SecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")                  // don't guess file types
-		h.Set("X-Frame-Options", "DENY")                            // no embedding in other sites (clickjacking)
-		h.Set("Referrer-Policy", "same-origin")                     // don't leak URLs (share tokens) to other sites
-		h.Set("Permissions-Policy", "camera=(self), microphone=()") // camera only for our own pages
+		h.Set("X-Content-Type-Options", "nosniff")                  // dont guess file types
+		h.Set("X-Frame-Options", "DENY")                            // no iframe on other sites (clickjacking)
+		h.Set("Referrer-Policy", "same-origin")                     // dont leak urls (share links) to other sites
+		h.Set("Permissions-Policy", "camera=(self), microphone=()") // camera only on our pages
 		next.ServeHTTP(w, r)
 	})
 }
 
-// CSRF protection: Go's http.CrossOriginProtection (Go 1.25+) rejects
-// state-changing requests (POST etc.) that a browser reports as coming from
-// another website. Together with the SameSite=Lax cookie this stops a
-// malicious page from submitting forms on a logged-in teacher's behalf.
+// csrf: go's CrossOriginProtection (go 1.25+) blocks POSTs that the browser
+// says came from another site. with the SameSite cookie, another site cant
+// submit forms as a logged in teacher
 func CrossOriginProtection(next http.Handler) http.Handler {
 	return http.NewCrossOriginProtection().Handler(next)
 }
 
-// LoginLimiter blocks a username for a while after too many wrong passwords,
-// which stops password-guessing scripts. It lives in memory: simple, and enough
-// for one server (each serverless instance keeps its own count).
+// LoginLimiter locks a username for some time after too many wrong passwords.
+// kept in memory, fine for one server
 type LoginLimiter struct {
 	MaxAttempts int
 	LockFor     time.Duration
@@ -40,15 +38,15 @@ type LoginLimiter struct {
 
 type loginAttempts struct {
 	failures    int
+	lastFail    time.Time
 	lockedUntil time.Time
 }
 
-// NewLoginLimiter creates a limiter.
 func NewLoginLimiter(maxAttempts int, lockFor time.Duration) *LoginLimiter {
 	return &LoginLimiter{MaxAttempts: maxAttempts, LockFor: lockFor, attempts: make(map[string]*loginAttempts)}
 }
 
-// Locked reports whether the username is locked and for how much longer.
+// Locked: is the name locked and for how long
 func (l *LoginLimiter) Locked(username string, now time.Time) (time.Duration, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -59,7 +57,7 @@ func (l *LoginLimiter) Locked(username string, now time.Time) (time.Duration, bo
 	return a.lockedUntil.Sub(now), true
 }
 
-// Failed records a wrong password; after MaxAttempts the username is locked.
+// Failed counts a wrong password, locks after MaxAttempts
 func (l *LoginLimiter) Failed(username string, now time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -69,14 +67,19 @@ func (l *LoginLimiter) Failed(username string, now time.Time) {
 		a = &loginAttempts{}
 		l.attempts[key] = a
 	}
+	// old wrong tries are forgotten after the lock time too
+	if now.Sub(a.lastFail) > l.LockFor {
+		a.failures = 0
+	}
 	a.failures++
+	a.lastFail = now
 	if a.failures >= l.MaxAttempts {
 		a.lockedUntil = now.Add(l.LockFor)
 		a.failures = 0
 	}
 }
 
-// Succeeded clears the count after a correct password.
+// Succeeded resets the count
 func (l *LoginLimiter) Succeeded(username string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -1,0 +1,93 @@
+{{define "content"}}
+{{$st := .Student}}
+<div class="page-head">
+  <div>
+    <h2>My attendance</h2>
+    <p>Class {{$st.Class}}-{{$st.Section}} · Roll {{$st.RollNo}}{{if .ClassTeacher}} · Class teacher: {{.ClassTeacher}}{{end}}</p>
+  </div>
+</div>
+
+<section class="card" id="checkin" data-student="{{$st.ID}}" data-name="{{$st.Name}}" data-user="{{.User.Username}}" data-finger="{{.FingerID}}">
+  <div class="card-head">
+    <h3>Today, {{.Today}}</h3>
+    {{if .TodayStatus}}<span class="badge {{if eq .TodayStatus "present" "late"}}badge-ok{{else if eq .TodayStatus "absent"}}badge-bad{{else}}badge-muted{{end}}">{{if eq .TodayStatus "excused"}}on leave{{else}}{{.TodayStatus}}{{end}}</span>{{end}}
+  </div>
+
+  {{if not .CanCheckIn}}
+  <p class="card-body today-line">You are marked <b>{{if eq .TodayStatus "excused"}}on leave{{else}}{{.TodayStatus}}{{end}}</b> today ({{.TodayMethod}}). Nothing more to do.</p>
+  {{else if .Closed}}
+  <p class="card-body today-line">{{.Closed}}</p>
+  {{else}}
+  <p class="card-body today-line" style="padding-bottom: 0">
+    {{if eq .TodayStatus "absent"}}You are marked absent today. If you came late, check in now and it becomes <b>late</b>.
+    {{else}}Check in with your face or your fingerprint. Right now you will be marked <b>{{.WouldBe}}</b>.{{end}}
+  </p>
+  <div class="checkin-ways">
+    <div>
+      <h4>Face</h4>
+      <div class="camera-frame">
+        <video id="cameraVideo" autoplay playsinline muted class="hidden"></video>
+        <p id="cameraPlaceholder" class="text-muted text-sm" style="padding: 20px; text-align: center">Camera is off.</p>
+      </div>
+      <canvas id="captureCanvas" width="16" height="16" class="hidden"></canvas>
+      <div class="row">
+        <button type="button" class="btn" id="startCameraBtn">Start camera</button>
+        {{if .HasFace}}<button type="button" class="btn btn-primary" id="faceCheckInBtn">Check in with face</button>
+        {{else}}<button type="button" class="btn btn-primary" id="faceSaveBtn">Save my face</button>{{end}}
+      </div>
+      {{if not .HasFace}}<p class="hint">First time only: look straight at the camera in good light and save. After that only your class teacher can change it.</p>{{end}}
+    </div>
+    <div>
+      <h4>Fingerprint</h4>
+      {{if .HasFinger}}
+      <p class="text-sm text-muted">Use the same phone or computer you set it up on.</p>
+      <div class="row"><button type="button" class="btn btn-primary" id="fingerCheckInBtn">Check in with fingerprint</button></div>
+      {{else}}
+      <p class="text-sm text-muted">Set it up once on your own phone or computer (it needs a fingerprint reader). After that only your class teacher can change it.</p>
+      <div class="row"><button type="button" class="btn" id="fingerSaveBtn">Set up fingerprint</button></div>
+      {{end}}
+    </div>
+  </div>
+  <div class="card-body" style="padding-top: 0"><div id="checkinFeedback" class="alert hidden" role="status"></div></div>
+  {{end}}
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><div><h3>Ask your class teacher</h3><p>Forgot to check in, or the camera did not work? Ask to be marked present.</p></div></div>
+    <form method="POST" action="/my-attendance/ask" class="card-body stack">
+      <div class="form-grid">
+        <div><label class="label" for="ask-date">Day</label><input class="input" type="date" id="ask-date" name="date" value="{{.Today}}" min="{{.AskMin}}" max="{{.Today}}" required></div>
+        <div class="span-2"><label class="label" for="ask-note">Note for the teacher (optional)</label><input class="input" id="ask-note" name="note" maxlength="200" autocomplete="off"></div>
+      </div>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">Send request</button></div>
+    </form>
+    {{if .Asks}}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Day</th><th>Note</th><th>Answer</th></tr></thead>
+      <tbody>{{range .Asks}}
+        <tr><td>{{.Date}}</td><td class="text-muted">{{if .Note}}{{.Note}}{{else}}–{{end}}</td>
+          <td>{{if eq .Status "pending"}}<span class="badge badge-warn">waiting</span>{{else if eq .Status "refused"}}<span class="badge badge-bad">refused</span>{{else}}<span class="badge badge-ok">marked {{.Status}}</span>{{end}}</td></tr>
+      {{end}}</tbody>
+    </table></div>
+    {{end}}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Last {{.WindowDays}} days</h3><span class="text-strong">{{if .HasRate}}{{pct .Rate}}%{{else}}–{{end}}</span></div>
+    <p class="card-body text-sm text-muted" style="padding-bottom: 0">
+      {{index .Counts "present"}} present · {{index .Counts "late"}} late · {{index .Counts "absent"}} absent · {{index .Counts "excused"}} on leave. Leave days don't count.
+    </p>
+    <div class="table-wrap scroll-box"><table class="table">
+      <thead><tr><th>Day</th><th>Status</th><th>How</th></tr></thead>
+      <tbody>{{range .Days}}
+        <tr><td>{{.Date}}</td>
+          <td><span class="{{if eq .Status "absent"}}text-bad{{else if eq .Status "late"}}text-warn{{else if eq .Status "excused"}}text-muted{{else}}text-ok{{end}}">{{if eq .Status "excused"}}on leave{{else}}{{.Status}}{{end}}</span></td>
+          <td class="text-muted">{{howName .Method}}</td></tr>
+      {{else}}<tr><td colspan="3" class="empty">Nothing marked yet.</td></tr>{{end}}</tbody>
+    </table></div>
+  </section>
+</div>
+
+{{if and .CanCheckIn (not .Closed)}}<script src="/static/js/my_attendance.js" defer></script>{{end}}
+{{end}}

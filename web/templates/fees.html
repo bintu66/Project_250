@@ -1,66 +1,74 @@
 {{define "content"}}
-<div class="page-head">
-  <div><h2>Fees</h2><p>Bill students and record payments. Status is worked out from the amounts, so it is always correct.</p></div>
-</div>
+<div class="page-head"><div><h2>Fees</h2><p>Numbers below are for the whole school, the list is class {{.Class}}.</p></div></div>
 
 <section class="card stats">
-  <div class="stat"><p class="k">Billed</p><p class="v">Tk {{money .Billed}}</p></div>
-  <div class="stat"><p class="k">Collected</p><p class="v text-ok">Tk {{money .Collected}}</p></div>
-  <div class="stat"><p class="k">Outstanding</p><p class="v">Tk {{money .Outstanding}}</p></div>
-  <div class="stat"><p class="k">Overdue</p><p class="v {{if gt .Overdue 0.0}}text-bad{{end}}">Tk {{money .Overdue}}</p><p class="s">past the due date</p></div>
+  <div class="stat"><p class="k">Total billed</p><p class="v">Tk {{money .Billed}}</p></div>
+  <div class="stat"><p class="k">Collected</p><p class="v">Tk {{money .Collected}}</p></div>
+  <div class="stat"><p class="k">Still to collect</p><p class="v">Tk {{money .Outstanding}}</p></div>
+  <div class="stat"><p class="k">Overdue</p><p class="v {{if gt .Overdue 0.0}}text-bad{{end}}">Tk {{money .Overdue}}</p><p class="s">due date passed</p></div>
 </section>
 
-<section class="card">
-  <div class="card-head"><h3>New invoice</h3></div>
-  <form method="POST" action="/fees/create" class="card-body form-grid">
-    <div style="grid-column: span 2"><label class="label" for="student">Student *</label>
-      <select class="input" id="student" name="student_id" required><option value="">Choose…</option>{{range .Students}}<option value="{{.ID}}">{{.Name}} ({{.RollNo}}, class {{.Class}})</option>{{end}}</select></div>
-    <div><label class="label" for="title">Title *</label><input class="input" id="title" name="title" required maxlength="100" placeholder="Term 2 tuition"></div>
-    <div><label class="label" for="amount">Amount (Tk) *</label><input class="input" type="number" id="amount" name="amount" required min="0.01" step="0.01"></div>
-    <div><label class="label" for="due">Due date *</label><input class="input" type="date" id="due" name="due_date" value="{{.DefaultDue}}" required></div>
-    <div><button type="submit" class="btn btn-primary w-full">Create invoice</button></div>
+<details class="card add-box">
+  <summary class="card-head"><h3>+ Add a fee</h3></summary>
+  <form method="POST" action="/fees/create" class="card-body stack">
+    <div class="form-grid">
+      <div class="span-2"><label class="label" for="to">For</label>
+        <select class="input" id="to" name="to" required>
+          <option value="">Choose a class or a student</option>
+          <optgroup label="Whole class">{{range .Classes}}<option value="class:{{.}}">Whole class {{.}}</option>{{end}}</optgroup>
+          {{$prev := ""}}{{range .Students}}{{if ne .Class $prev}}{{if $prev}}</optgroup>{{end}}<optgroup label="Class {{.Class}}">{{$prev = .Class}}{{end}}
+          <option value="student:{{.ID}}">{{.RollNo}}. {{.Name}}</option>{{end}}{{if $prev}}</optgroup>{{end}}
+        </select></div>
+      <div><label class="label" for="title">Fee for</label><input class="input" id="title" name="title" required maxlength="100" list="fee-titles" autocomplete="off"></div>
+      <datalist id="fee-titles"><option value="Monthly tuition"><option value="Term tuition"><option value="Exam fee"><option value="Admission fee"><option value="Lab fee"></datalist>
+      <div><label class="label" for="amount">Amount (Tk)</label><input class="input" type="number" id="amount" name="amount" required min="0.01" step="0.01"></div>
+      <div><label class="label" for="due">Due date</label><input class="input" type="date" id="due" name="due_date" value="{{.DefaultDue}}" required></div>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Add fee</button></div>
   </form>
-</section>
+</details>
 
 <section class="card">
   <div class="card-head">
-    <nav class="flex flex-wrap gap-1" aria-label="Filter invoices">
-      <a href="/fees" class="btn btn-sm {{if eq .Filter ""}}btn-primary{{end}}">All</a>
-      <a href="/fees?status=overdue" class="btn btn-sm {{if eq .Filter "overdue"}}btn-primary{{end}}">Overdue</a>
-      <a href="/fees?status=pending" class="btn btn-sm {{if eq .Filter "pending"}}btn-primary{{end}}">Pending</a>
-      <a href="/fees?status=partial" class="btn btn-sm {{if eq .Filter "partial"}}btn-primary{{end}}">Partly paid</a>
-      <a href="/fees?status=paid" class="btn btn-sm {{if eq .Filter "paid"}}btn-primary{{end}}">Paid</a>
+    <nav class="tabs" aria-label="Class">
+      <span class="tabs-label">Class</span>
+      {{range .Classes}}<a href="/fees?class={{.}}&status={{$.Filter}}" class="{{if eq . $.Class}}on{{end}}">{{.}}</a>{{end}}
+    </nav>
+    <nav class="tabs" aria-label="Status">
+      <a href="/fees?class={{.Class}}&status=due" class="{{if eq .Filter "due"}}on{{end}}">To collect</a>
+      <a href="/fees?class={{.Class}}&status=overdue" class="{{if eq .Filter "overdue"}}on{{end}}">Overdue</a>
+      <a href="/fees?class={{.Class}}&status=paid" class="{{if eq .Filter "paid"}}on{{end}}">Paid</a>
     </nav>
   </div>
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Student</th><th>Invoice</th><th>Due date</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Due</th><th>Status</th><th>Record payment</th><th></th></tr></thead>
+    <thead><tr><th>Student</th><th>Fee</th><th>Due date</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Left</th><th>Status</th><th>Take payment</th><th></th></tr></thead>
     <tbody>
     {{range .Fees}}
       <tr>
-        <td class="strong">{{.StudentName}}<br><span class="mono">{{.RollNo}} · class {{.Class}}</span></td>
+        <td><a class="btn-link" href="/students/view?id={{.StudentID}}">{{.StudentName}}</a><br><span class="text-muted">class {{.Class}}, roll {{.RollNo}}</span></td>
         <td>{{.Title}}</td>
-        <td class="tabular-nums">{{.DueDate}}</td>
+        <td>{{.DueDate}}</td>
         <td class="num">{{money .Amount}}</td>
         <td class="num">{{money .Paid}}</td>
         <td class="num strong">{{money .Due}}</td>
-        <td>{{if .IsOverdue $.Today}}<span class="badge badge-bad">overdue</span>{{else if eq .Status "paid"}}<span class="badge badge-ok">paid</span>{{else if eq .Status "partial"}}<span class="badge badge-warn">partly paid</span>{{else}}<span class="badge badge-muted">pending</span>{{end}}</td>
+        <td>{{if .IsOverdue $.Today}}<span class="badge badge-bad">overdue</span>{{else if eq .Status "paid"}}<span class="badge badge-ok">paid</span>{{else if eq .Status "partial"}}<span class="badge badge-warn">half paid</span>{{else}}<span class="badge badge-muted">not paid</span>{{end}}</td>
         <td>
           {{if ne .Status "paid"}}
-          <form method="POST" action="/fees/pay" class="flex gap-1">
-            <input type="hidden" name="fee_id" value="{{.ID}}">
-            <input class="input" style="width: 7rem" type="number" name="amount" min="0.01" max="{{.Due}}" step="0.01" value="{{.Due}}" required aria-label="Payment amount">
-            <button type="submit" class="btn btn-sm">Pay</button>
+          <form method="POST" action="/fees/pay" class="row" style="flex-wrap: nowrap">
+            <input type="hidden" name="fee_id" value="{{.ID}}"><input type="hidden" name="class" value="{{$.Class}}"><input type="hidden" name="status" value="{{$.Filter}}">
+            <input class="input input-sm" style="width: 100px" type="number" name="amount" min="0.01" max="{{.Due}}" step="0.01" value="{{.Due}}" required aria-label="Amount paid">
+            <button type="submit" class="btn btn-sm">Paid</button>
           </form>
           {{end}}
         </td>
         <td class="num">
-          <form method="POST" action="/fees/delete" data-confirm="Delete invoice '{{.Title}}' for {{.StudentName}}?">
-            <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn btn-sm btn-danger">Delete</button>
+          <form method="POST" action="/fees/delete" data-confirm="Delete '{{.Title}}' of {{.StudentName}}?">
+            <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="class" value="{{$.Class}}"><input type="hidden" name="status" value="{{$.Filter}}"><button type="submit" class="btn btn-sm btn-danger">Delete</button>
           </form>
         </td>
       </tr>
     {{else}}
-      <tr><td colspan="9" class="empty">No invoices{{if .Filter}} with this status{{end}}.</td></tr>
+      <tr><td colspan="9" class="empty">{{if eq .Filter "due"}}Nothing to collect in class {{.Class}}.{{else if eq .Filter "overdue"}}Nothing overdue in class {{.Class}}.{{else}}Nothing paid yet in class {{.Class}}.{{end}}</td></tr>
     {{end}}
     </tbody>
   </table></div>

@@ -1,25 +1,18 @@
 {{define "content"}}
 <div class="page-head">
-  <div><h2>Attendance</h2><p>Take the daily roll call for a class. Present and late count as attended; excused days are left out of rates.</p></div>
-  <nav class="inline-flex gap-1 card p-1 text-xs" aria-label="Attendance mode">
-    <a href="/attendance" class="btn btn-sm btn-primary">Manual</a>
-    <a href="/attendance/camera" class="btn btn-sm">Camera (demo)</a>
-    <a href="/attendance/biometric" class="btn btn-sm">Fingerprint (demo)</a>
-  </nav>
+  <h2>Attendance</h2>
+  {{template "attendance-tabs" .}}
 </div>
 
-<section class="card">
-  <form method="GET" action="/attendance" class="card-body form-grid">
-    <div>
-      <label class="label" for="class">Class</label>
-      <select class="input" id="class" name="class">
-        {{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{else}}<option value="">No classes yet</option>{{end}}
-      </select>
-    </div>
-    <div><label class="label" for="date">Date</label><input class="input" type="date" id="date" name="date" value="{{.Date}}" max="{{.Today}}" required></div>
-    <div><button type="submit" class="btn w-full">Open sheet</button></div>
-  </form>
-</section>
+{{if not .Classes}}
+<section class="card"><p class="empty">You do not teach any class yet. The head teacher sets this on the Routine page.</p></section>
+{{else}}
+<form method="GET" action="/attendance" class="card card-body row-end">
+  <div><label class="label" for="class">Class</label>
+    <select class="input" id="class" name="class" data-autosubmit>{{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{end}}</select></div>
+  <div><label class="label" for="date">Date</label><input class="input" type="date" id="date" name="date" value="{{.Date}}" max="{{.Today}}" required data-autosubmit></div>
+  <button type="submit" class="btn">Open</button>
+</form>
 
 {{if .Sheet}}
 <form method="POST" action="/attendance/save" class="card">
@@ -32,42 +25,42 @@
         <span class="text-ok">{{index .Counts "present"}} present</span> ·
         <span class="text-warn">{{index .Counts "late"}} late</span> ·
         <span class="text-bad">{{index .Counts "absent"}} absent</span> ·
-        {{index .Counts "excused"}} excused ·
+        {{index .Counts "excused"}} on leave ·
         {{index .Counts ""}} not marked
       </p>
     </div>
-    <div class="flex gap-2">
-      <button type="button" class="btn" data-mark-all="present">Mark all present</button>
-      <button type="submit" class="btn btn-primary">Save attendance</button>
+    <div class="row">
+      <button type="button" class="btn" data-mark-all="present">Rest are present</button>
+      <button type="submit" class="btn btn-primary">Save</button>
     </div>
   </div>
-  {{if not .IsSchoolDay}}<div class="alert alert-info" style="border-radius:0">This date is not a school day. You can still save it if the school was open.</div>{{end}}
+  {{if not .IsSchoolDay}}<div class="alert alert-info" style="border-radius: 0">This day is a holiday. You can still save if school was open.</div>{{end}}
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Roll</th><th>Student</th><th>Status</th><th>Marked by</th></tr></thead>
+    <thead><tr><th class="num">Roll</th><th>Student</th><th>Status</th><th>How</th></tr></thead>
     <tbody>
     {{range .Sheet}}
       <tr>
-        <td class="mono">{{.RollNo}}</td>
+        <td class="num">{{.RollNo}}</td>
         <td class="strong">{{.Name}}</td>
         <td>
-          <div class="flex flex-wrap gap-x-4 gap-y-1" role="radiogroup" aria-label="Status for {{.Name}}">
-            <label class="flex items-center gap-1.5 text-ok"><input type="radio" name="status_{{.StudentID}}" value="present" {{if eq .Status "present"}}checked{{end}}> Present</label>
-            <label class="flex items-center gap-1.5 text-warn"><input type="radio" name="status_{{.StudentID}}" value="late" {{if eq .Status "late"}}checked{{end}}> Late</label>
-            <label class="flex items-center gap-1.5 text-bad"><input type="radio" name="status_{{.StudentID}}" value="absent" {{if eq .Status "absent"}}checked{{end}}> Absent</label>
-            <label class="flex items-center gap-1.5 text-muted"><input type="radio" name="status_{{.StudentID}}" value="excused" {{if eq .Status "excused"}}checked{{end}}> Excused</label>
+          <div class="radio-row" role="radiogroup" aria-label="Status of {{.Name}}">
+            <label class="text-ok"><input type="radio" name="status_{{.StudentID}}" value="present" {{if eq .Status "present"}}checked{{end}}> Present</label>
+            <label class="text-warn"><input type="radio" name="status_{{.StudentID}}" value="late" {{if eq .Status "late"}}checked{{end}}> Late</label>
+            <label class="text-bad"><input type="radio" name="status_{{.StudentID}}" value="absent" {{if eq .Status "absent"}}checked{{end}}> Absent</label>
+            <label class="text-muted"><input type="radio" name="status_{{.StudentID}}" value="excused" {{if eq .Status "excused"}}checked{{end}}> Leave</label>
           </div>
         </td>
-        <td class="text-muted">{{if .Method}}{{.Method}}{{else}}–{{end}}</td>
+        <td class="text-muted">{{if .Method}}{{howName .Method}}{{else}}–{{end}}</td>
       </tr>
     {{end}}
     </tbody>
   </table></div>
 </form>
 <script>
-  // "Mark all present" only fills students who have no status yet.
+  // "rest are present" only fills the students that have nothing ticked yet
   document.querySelector('[data-mark-all]').addEventListener('click', () => {
-    const groups = new Set([...document.querySelectorAll('input[type=radio][name^="status_"]')].map((r) => r.name));
-    groups.forEach((name) => {
+    const names = new Set([...document.querySelectorAll('input[type=radio][name^="status_"]')].map((r) => r.name));
+    names.forEach((name) => {
       if (!document.querySelector('input[name="' + name + '"]:checked')) {
         document.querySelector('input[name="' + name + '"][value="present"]').checked = true;
       }
@@ -75,32 +68,33 @@
   });
 </script>
 {{else}}
-<section class="card"><p class="empty">No students in this class yet. Enroll students first.</p></section>
+<section class="card"><p class="empty">No students in class {{.Class}} yet.</p></section>
 {{end}}
 
 <section class="card">
   <div class="card-head">
-    <div><h3>Summary for class {{.Class}}</h3><p>Totals per student between two dates.</p></div>
-    <form method="GET" action="/attendance" class="flex flex-wrap items-end gap-2">
+    <h3>Class {{.Class}} totals</h3>
+    <form method="GET" action="/attendance" class="row-end">
       <input type="hidden" name="class" value="{{.Class}}"><input type="hidden" name="date" value="{{.Date}}">
-      <div><label class="label" for="from">From</label><input class="input" type="date" id="from" name="from" value="{{.From}}"></div>
-      <div><label class="label" for="to">To</label><input class="input" type="date" id="to" name="to" value="{{.To}}"></div>
-      <button type="submit" class="btn">Update</button>
+      <div><label class="label" for="from">From</label><input class="input input-sm" type="date" id="from" name="from" value="{{.From}}"></div>
+      <div><label class="label" for="to">To</label><input class="input input-sm" type="date" id="to" name="to" value="{{.To}}"></div>
+      <button type="submit" class="btn btn-sm">Show</button>
     </form>
   </div>
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Roll</th><th>Student</th><th class="num">Present</th><th class="num">Late</th><th class="num">Absent</th><th class="num">Excused</th><th class="num">Rate</th></tr></thead>
+    <thead><tr><th class="num">Roll</th><th>Student</th><th class="num">Present</th><th class="num">Late</th><th class="num">Absent</th><th class="num">Leave</th><th class="num">Rate</th></tr></thead>
     <tbody>
     {{range .Summary}}
       <tr>
-        <td class="mono">{{.RollNo}}</td><td class="strong">{{.Name}}</td>
-        <td class="num text-ok">{{.Present}}</td><td class="num text-warn">{{.Late}}</td><td class="num text-bad">{{.Absent}}</td><td class="num">{{.Excused}}</td>
+        <td class="num">{{.RollNo}}</td><td class="strong">{{.Name}}</td>
+        <td class="num">{{.Present}}</td><td class="num">{{.Late}}</td><td class="num">{{.Absent}}</td><td class="num">{{.Excused}}</td>
         <td class="num strong">{{if .HasRate}}<span class="{{if lt .Rate 75.0}}text-bad{{end}}">{{pct .Rate}}%</span>{{else}}–{{end}}</td>
       </tr>
     {{else}}
-      <tr><td colspan="7" class="empty">No records in this range.</td></tr>
+      <tr><td colspan="7" class="empty">Nothing saved between these dates.</td></tr>
     {{end}}
     </tbody>
   </table></div>
 </section>
+{{end}}
 {{end}}

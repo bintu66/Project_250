@@ -1,7 +1,6 @@
-// Fingerprint check-in demo using WebAuthn (navigator.credentials).
-// Enroll: the device creates a credential; we store its ID for the student.
-// Check in: the device is asked to sign in with THAT credential (the user
-// touches the fingerprint reader); we send back the ID the device actually used.
+// fingerprint check in with webauthn (navigator.credentials).
+// enroll: device makes a credential, we save its id for the student.
+// check in: device asks for the finger with that credential, we send back the id it used
 (function () {
   const $ = (id) => document.getElementById(id);
   const feedback = $('bioFeedback');
@@ -39,25 +38,24 @@
         const cred = await navigator.credentials.create({ publicKey: {
           challenge: randomBytes(32),
           rp: { name: document.title },
-          user: { id: new TextEncoder().encode('student-' + student.id), name: student.roll_no, displayName: student.name },
+          user: { id: new TextEncoder().encode('student-' + student.id), name: String(student.roll_no), displayName: student.name },
           pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
           authenticatorSelection: { userVerification: 'required' },
           timeout: 60000,
         } });
         credId = toHex(cred.rawId);
       } catch (err) {
-        // No reader, or the user cancelled: fall back so the demo still works.
+        // no reader or cancelled: fake it so the demo still works
       }
     }
     if (!credId) credId = SIMULATED + student.id + '-' + toHex(randomBytes(4));
 
     try {
       await post('/attendance/biometric/enroll', { student_id: student.id, cred_id: credId });
-      if (!student.webauthn_cred_id) $('credCount').textContent = Number($('credCount').textContent) + 1;
       student.webauthn_cred_id = credId;
-      $('enrolled-' + student.id).textContent = 'enrolled';
+      $('enrolled-' + student.id).textContent = 'saved';
       $('enrolled-' + student.id).className = 'badge badge-ok';
-      show('Fingerprint enrolled for ' + student.name + (credId.startsWith(SIMULATED) ? ' (simulated: no reader found).' : '.'), true);
+      show('Fingerprint saved for ' + student.name + (credId.startsWith(SIMULATED) ? ' (pretend reader, demo only).' : '.'), true);
     } catch (err) {
       show(err.message, false);
     }
@@ -66,7 +64,7 @@
   $('bioVerifyBtn').addEventListener('click', async () => {
     const student = selected();
     if (!student) return;
-    if (!student.webauthn_cred_id) return show(student.name + ' has no fingerprint enrolled yet.', false);
+    if (!student.webauthn_cred_id) return show(student.name + ' has no fingerprint saved yet.', false);
 
     let usedId = student.webauthn_cred_id;
     if (!usedId.startsWith(SIMULATED)) {
@@ -86,10 +84,9 @@
 
     try {
       const out = await post('/attendance/check-in', { student_id: student.id, method: 'biometric', cred_id: usedId });
-      $('status-' + student.id).textContent = 'present (biometric)';
+      $('status-' + student.id).textContent = out.status + ' · ' + out.method;
       $('status-' + student.id).className = 'badge badge-ok';
-      $('markedCount').textContent = Number($('markedCount').textContent) + 1;
-      show(out.student + ' checked in by fingerprint.', true);
+      show(out.student + ': ' + out.status + '.', true);
     } catch (err) {
       show(err.message, false);
     }

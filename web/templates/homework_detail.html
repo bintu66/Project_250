@@ -2,31 +2,31 @@
 {{$a := .Assignment}}
 <div class="page-head">
   <div>
-    <p class="text-xs"><a class="btn-link" href="/homework">← All homework</a></p>
+    <a class="back-link" href="/homework">← All homework</a>
     <h2>{{$a.Title}}</h2>
     <p>{{$a.Subject}} · Class {{$a.Class}} · due {{$a.DueDate}} {{if .IsOverdue}}<span class="badge badge-muted">closed</span>{{end}}</p>
   </div>
-  {{if .User.IsStaff}}<div class="flex gap-2"><span class="badge badge-info">{{.SubmittedCount}} handed in</span><span class="badge badge-ok">{{.GradedCount}} graded</span></div>{{end}}
+  {{if .User.IsStaff}}<p class="text-muted">{{.SubmittedCount}} given in · {{.GradedCount}} checked</p>{{end}}
 </div>
 
-{{if $a.Description}}<section class="card card-body text-sm" style="white-space: pre-line">{{$a.Description}}</section>{{end}}
+{{if $a.Description}}<section class="card card-body pre">{{$a.Description}}</section>{{end}}
 
 {{if .User.IsStudent}}
   {{range .Submissions}}
   <section class="card">
     <div class="card-head"><h3>My answer</h3>
-      {{if eq .Status "graded"}}<span class="badge badge-ok">Graded: {{.Grade}}</span>{{else if eq .Status "submitted"}}<span class="badge badge-info">Submitted {{.SubmittedAt}}</span>{{else}}<span class="badge badge-warn">Not submitted</span>{{end}}</div>
-    <div class="card-body space-y-3">
-      {{if .Feedback}}<div class="alert alert-info">Teacher's feedback: {{.Feedback}}</div>{{end}}
+      {{if eq .Status "graded"}}<span class="badge badge-ok">Checked: {{.Grade}}</span>{{else if eq .Status "submitted"}}<span class="badge badge-info">Given {{.SubmittedAt}}</span>{{else}}<span class="badge badge-warn">Not given yet</span>{{end}}</div>
+    <div class="card-body stack">
+      {{if .Feedback}}<div class="alert alert-info">Teacher says: {{.Feedback}}</div>{{end}}
       {{if $.IsOverdue}}
-        {{if .Text}}<p class="text-sm" style="white-space: pre-line">{{.Text}}</p>{{else}}<p class="text-muted text-sm">The due date has passed.</p>{{end}}
+        {{if .Text}}<p class="pre">{{.Text}}</p>{{else}}<p class="text-muted">The due date is over.</p>{{end}}
       {{else}}
-      <form method="POST" action="/homework/submit" class="space-y-3">
+      <form method="POST" action="/homework/submit" class="stack">
         <input type="hidden" name="assignment_id" value="{{$a.ID}}">
-        <label class="label" for="answer">Your answer</label>
+        <div><label class="label" for="answer">Your answer</label>
         <textarea class="input" id="answer" name="submission_text" required maxlength="5000" rows="6">{{.Text}}</textarea>
-        <p class="hint">{{if .Status}}Submitting again replaces your previous answer{{if eq .Status "graded"}} and clears the grade until your teacher re-marks it{{end}}.{{else}}You can edit your answer until the due date.{{end}}</p>
-        <button type="submit" class="btn btn-primary">{{if .Status}}Update answer{{else}}Submit{{end}}</button>
+        <p class="hint">{{if .Status}}Sending again replaces your old answer{{if eq .Status "graded"}} and the teacher has to check it again{{end}}.{{else}}You can change it until the due date.{{end}}</p></div>
+        <div><button type="submit" class="btn btn-primary">{{if .Status}}Update answer{{else}}Send answer{{end}}</button></div>
       </form>
       {{end}}
     </div>
@@ -35,22 +35,23 @@
 {{else}}
 <section class="card">
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Student</th><th>Answer</th><th>Status</th><th>Grade and feedback</th></tr></thead>
+    <thead><tr><th>Student</th><th>Answer</th><th>Status</th><th>Grade and comment</th></tr></thead>
     <tbody>
     {{range .Submissions}}
       <tr>
-        <td class="strong">{{.StudentName}}<br><span class="mono">{{.RollNo}}</span></td>
-        <td style="max-width: 24rem; white-space: pre-line">{{if .Text}}{{.Text}}<br><span class="text-muted">{{.SubmittedAt}}</span>{{else}}<span class="text-muted">–</span>{{end}}</td>
-        <td>{{if eq .Status "graded"}}<span class="badge badge-ok">graded</span>{{else if eq .Status "submitted"}}<span class="badge badge-info">submitted</span>{{else if $.IsOverdue}}<span class="badge badge-bad">missed</span>{{else}}<span class="badge badge-warn">pending</span>{{end}}</td>
+        <td class="strong">{{.StudentName}}<br><span class="text-muted">roll {{.RollNo}}</span></td>
+        <td class="pre" style="max-width: 380px">{{if .Text}}{{.Text}}<br><span class="text-muted">{{.SubmittedAt}}</span>{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if eq .Status "graded"}}<span class="badge badge-ok">checked</span>{{else if eq .Status "submitted"}}<span class="badge badge-info">given</span>{{else if $.IsOverdue}}<span class="badge badge-bad">missed</span>{{else}}<span class="badge badge-warn">not yet</span>{{end}}</td>
         <td>
-          {{if .Status}}
-          <form method="POST" action="/homework/grade" class="flex flex-wrap items-start gap-2">
+          {{if and .Status $.CanGrade}}
+          <form method="POST" action="/homework/grade" class="row">
             <input type="hidden" name="assignment_id" value="{{$a.ID}}"><input type="hidden" name="student_id" value="{{.StudentID}}">
-            <input class="input" style="width: 5rem" name="grade" value="{{.Grade}}" placeholder="A+" required maxlength="10" aria-label="Grade">
-            <input class="input" style="width: 14rem" name="feedback" value="{{.Feedback}}" placeholder="Feedback" maxlength="1000" aria-label="Feedback">
+            <select class="input input-sm" name="grade" aria-label="Grade">{{$g := .Grade}}{{range $.Grades}}<option {{if eq . $g}}selected{{end}}>{{.}}</option>{{end}}</select>
+            <input class="input input-sm" style="width: 200px" name="feedback" value="{{.Feedback}}" maxlength="1000" aria-label="Comment">
             <button type="submit" class="btn btn-sm btn-primary">Save</button>
           </form>
-          {{else}}<span class="text-muted">Nothing to grade yet</span>{{end}}
+          {{else if .Grade}}{{.Grade}}{{if .Feedback}} · <span class="text-muted">{{.Feedback}}</span>{{end}}
+          {{else}}<span class="text-muted">–</span>{{end}}
         </td>
       </tr>
     {{else}}

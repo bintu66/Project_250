@@ -1,14 +1,14 @@
 package models
 
-// Roles a login account can have.
+// login roles
 const (
 	RoleAdmin   = "admin"
 	RoleTeacher = "teacher"
 	RoleStudent = "student"
 )
 
-// User is a login account. StudentID / TeacherID link the account to the person
-// it belongs to (0 means "not linked", which is only allowed for admins).
+// User is a login. StudentID / TeacherID say whose login it is
+// (0 = none, only ok for admin)
 type User struct {
 	ID           int
 	Username     string
@@ -17,18 +17,28 @@ type User struct {
 	TeacherID    int
 	TokenVersion int
 
-	// Display name of the linked student or teacher (empty for admins).
+	// name of the student / teacher (empty for admin)
 	DisplayName string
+	Designation string // only for teachers, like "Head Teacher"
 }
 
-// IsStaff is true for admins and teachers.
+// RoleLabel is shown under the name: Head Teacher, Teacher, Student...
+func (u User) RoleLabel() string {
+	switch {
+	case u.Role == RoleStudent:
+		return "Student"
+	case u.Designation != "":
+		return u.Designation
+	case u.Role == RoleAdmin:
+		return "Admin"
+	}
+	return "Teacher"
+}
+
 func (u User) IsStaff() bool { return u.Role == RoleAdmin || u.Role == RoleTeacher }
 
-// IsAdmin is true for admins.
 func (u User) IsAdmin() bool { return u.Role == RoleAdmin }
 
-// IsStudent is true for student accounts.
 func (u User) IsStudent() bool { return u.Role == RoleStudent }
 
-// IsTeacher is true for teacher accounts.
 func (u User) IsTeacher() bool { return u.Role == RoleTeacher }

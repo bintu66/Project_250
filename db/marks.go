@@ -5,7 +5,7 @@ import (
 	"school-monitor/services"
 )
 
-// MarkSheet returns a class's students with their score (if any) for one subject and exam.
+// MarkSheet: students of a class with their score for one subject + exam
 func MarkSheet(class, subject, exam string) ([]models.MarkEntryRow, error) {
 	rows, err := DB.Query(`
 		SELECT s.id, s.roll_no, s.name, s.section,
@@ -13,7 +13,7 @@ func MarkSheet(class, subject, exam string) ([]models.MarkEntryRow, error) {
 		FROM students s
 		LEFT JOIN marks m ON m.student_id = s.id AND m.subject = $2 AND m.exam_type = $3
 		WHERE s.class = $1
-		ORDER BY s.roll_no`, class, subject, exam)
+		ORDER BY s.section, s.roll_no`, class, subject, exam)
 	if err != nil {
 		return nil, err
 	}
@@ -32,8 +32,7 @@ func MarkSheet(class, subject, exam string) ([]models.MarkEntryRow, error) {
 	return list, rows.Err()
 }
 
-// SaveMarks stores scores for many students in one transaction.
-// A nil score means "clear this student's mark".
+// SaveMarks saves the whole sheet in one transaction. nil score = remove the mark
 func SaveMarks(subject, exam string, maxScore float64, scores map[int]*float64) error {
 	tx, err := DB.Begin()
 	if err != nil {
@@ -61,7 +60,7 @@ func SaveMarks(subject, exam string, maxScore float64, scores map[int]*float64) 
 	return tx.Commit()
 }
 
-// StudentResults returns a student's subjects for one exam, already graded.
+// StudentResults: subjects of one student for one exam, with grades
 func StudentResults(studentID int, exam string) ([]models.SubjectResult, error) {
 	rows, err := DB.Query(`
 		SELECT subject, score::float8, max_score::float8 FROM marks
@@ -81,4 +80,27 @@ func StudentResults(studentID int, exam string) ([]models.SubjectResult, error) 
 		list = append(list, services.SubjectResultFor(subject, score, max))
 	}
 	return list, rows.Err()
+}
+
+// StudentMarkGrid: percent of every subject in every exam of one student.
+// subject -> exam -> percent (missing = no mark yet)
+func StudentMarkGrid(studentID int) (map[string]map[string]float64, error) {
+	rows, err := DB.Query(`SELECT subject, exam_type, score::float8, max_score::float8 FROM marks WHERE student_id = $1`, studentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]map[string]float64{}
+	for rows.Next() {
+		var subject, exam string
+		var score, max float64
+		if err := rows.Scan(&subject, &exam, &score, &max); err != nil {
+			return nil, err
+		}
+		if out[subject] == nil {
+			out[subject] = map[string]float64{}
+		}
+		out[subject][exam] = services.Round1(services.Percent(score, max))
+	}
+	return out, rows.Err()
 }

@@ -12,32 +12,28 @@ import (
 	"school-monitor/models"
 )
 
-// CookieName is the cookie that carries the JWT. It is HttpOnly, so JavaScript
-// (and therefore an XSS attack) cannot read it.
+// cookie that keeps the jwt. HttpOnly so js (and xss) cant read it
 const CookieName = "session"
 
 type contextKey struct{}
 
-// Auth holds what the authentication middleware needs.
 type Auth struct {
 	Secret []byte
-	// LoadUser fetches the account from the database on every request, so a
-	// deleted user or a changed role takes effect immediately, not when the token expires.
-	LoadUser func(id int) (models.User, error)
-	// Forbidden renders the "no permission" page.
+	// LoadUser gets the user from db on every request, so a deleted
+	// user or changed role works at once (not when the token expires)
+	LoadUser  func(id int) (models.User, error)
 	Forbidden func(w http.ResponseWriter, r *http.Request)
 }
 
-// RequireLogin lets the request through only with a valid, unexpired token
-// whose version matches the account. Otherwise the browser is sent to /login
-// (or gets 401 JSON for fetch() calls).
+// RequireLogin only lets in requests with a valid token whose version
+// matches the user. else go to /login (or 401 json for fetch calls)
 func (a *Auth) RequireLogin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := ""
 		if c, err := r.Cookie(CookieName); err == nil {
 			token = c.Value
 		} else if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
-			token = strings.TrimPrefix(h, "Bearer ") // lets API clients / tests send the token directly
+			token = strings.TrimPrefix(h, "Bearer ") // tests can send the token in a header
 		}
 
 		claims, err := ParseToken(a.Secret, token, time.Now())
@@ -45,7 +41,7 @@ func (a *Auth) RequireLogin(next http.Handler) http.Handler {
 		if err == nil {
 			user, err = a.LoadUser(claims.UserID)
 			if err == nil && user.TokenVersion != claims.Version {
-				err = ErrTokenInvalid // password was changed after this token was issued
+				err = ErrTokenInvalid // password changed after this token was made
 			}
 		}
 
@@ -67,7 +63,7 @@ func (a *Auth) RequireLogin(next http.Handler) http.Handler {
 	})
 }
 
-// RequireRole allows only the listed roles; everyone else gets 403.
+// RequireRole: only these roles, others get 403
 func (a *Auth) RequireRole(roles ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -80,37 +76,41 @@ func (a *Auth) RequireRole(roles ...string) func(http.Handler) http.Handler {
 	}
 }
 
-// CurrentUser returns the signed-in user stored by RequireLogin.
+// CurrentUser = the logged in user (put there by RequireLogin)
 func CurrentUser(r *http.Request) models.User {
 	u, _ := r.Context().Value(contextKey{}).(models.User)
 	return u
 }
 
-// WithUser stores a user in a context.
 func WithUser(ctx context.Context, u models.User) context.Context {
 	return context.WithValue(ctx, contextKey{}, u)
 }
 
-// SetSessionCookie stores the JWT in the browser.
-func SetSessionCookie(w http.ResponseWriter, r *http.Request, token string, ttl time.Duration) {
+// SetSessionCookie saves the jwt in the browser
+// SetSessionCookie: keep = false makes a browser-session cookie (gone when the
+// browser closes), keep = true keeps it for ttl ("remember me")
+func SetSessionCookie(w http.ResponseWriter, r *http.Request, token string, ttl time.Duration, keep bool) {
+	maxAge := 0
+	if keep {
+		maxAge = int(ttl.Seconds())
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     CookieName,
 		Value:    token,
 		Path:     "/",
-		MaxAge:   int(ttl.Seconds()),
-		HttpOnly: true,                 // not readable from JavaScript
-		Secure:   isHTTPS(r),           // only sent over HTTPS when the site uses HTTPS
-		SameSite: http.SameSiteLaxMode, // not sent with cross-site form posts
+		MaxAge:   maxAge,
+		HttpOnly: true,                 // js cant read it
+		Secure:   isHTTPS(r),           // https only when site is https
+		SameSite: http.SameSiteLaxMode, // not sent by forms from other sites
 	})
 }
 
-// ClearSessionCookie removes the JWT from the browser.
 func ClearSessionCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: CookieName, Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, Secure: isHTTPS(r), SameSite: http.SameSiteLaxMode})
 }
 
-// isHTTPS is true for direct TLS or behind a proxy that terminated TLS (Vercel, most hosts).
+// isHTTPS: direct tls or behind a proxy like vercel
 func isHTTPS(r *http.Request) bool {
 	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 }

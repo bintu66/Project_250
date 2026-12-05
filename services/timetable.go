@@ -6,23 +6,25 @@ import (
 	"school-monitor/models"
 )
 
-// Period is one lesson slot in the school day.
+// Period is one lesson time
 type Period struct {
 	No    int
 	Start string
 	End   string
 }
 
-// Periods is the daily bell schedule (recess 10:30-10:45, lunch 12:15-13:00).
+// school bell times. tiffin break 11:15-11:45.
+// class 1-2 go home after period 4, class 3-5 after period 5
 var Periods = []Period{
 	{1, "09:00", "09:45"},
 	{2, "09:45", "10:30"},
-	{3, "10:45", "11:30"},
-	{4, "11:30", "12:15"},
-	{5, "13:00", "13:45"},
+	{3, "10:30", "11:15"},
+	{4, "11:45", "12:30"},
+	{5, "12:30", "13:15"},
+	{6, "13:15", "14:00"},
 }
 
-// PeriodTime returns "09:00-09:45" for a period number.
+// PeriodTime gives "09:00-09:45" for a period no
 func PeriodTime(no int) string {
 	for _, p := range Periods {
 		if p.No == no {
@@ -32,94 +34,163 @@ func PeriodTime(no int) string {
 	return ""
 }
 
-// FreePeriodSubject is shown when no teacher is available for a slot.
-const FreePeriodSubject = "Self study"
+// PeriodsUpTo gives the first n periods (the day of one class)
+func PeriodsUpTo(n int) []Period {
+	if n > len(Periods) {
+		n = len(Periods)
+	}
+	return Periods[:n]
+}
 
-// TeacherInfo is the part of a teacher the scheduler needs.
+// TeacherInfo: only what the cover planner needs
 type TeacherInfo struct {
 	ID      int
 	Name    string
 	Subject string
 }
 
-// BusyKey identifies "teacher X at day D, period P".
+// BusyKey = teacher X on day D, period P
 type BusyKey struct {
 	TeacherID int
 	Day       string
 	Period    int
 }
 
-// BuildWeek creates a weekly routine for one class.
+// Lesson is one subject of a class: who teaches it and how many periods a week
+type Lesson struct {
+	Subject   string
+	TeacherID int // 0 = no teacher picked yet
+	Periods   int
+}
+
+// MakeRoutine fills the week of one class, like the routine committee does by hand:
+//   - every subject gets its periods a week
+//   - not the same subject two periods in a row
+//   - not too much of one subject on one day (7 periods over 5 days = max 2 a day)
+//   - the teacher must be free (busy = their periods in other classes)
 //
-// For every (day, period) it considers only teachers who are free at that time
-// (not in busy) and picks the best one with pickTeacher. If nobody is free the
-// slot becomes a self-study period: a teacher is NEVER placed in two classes at
-// once. (The database also refuses double bookings with a UNIQUE constraint.)
-func BuildWeek(class string, days []string, teachers []TeacherInfo, busy map[BusyKey]bool) []models.TimetableSlot {
-	subjectOf := make(map[int]string)
-	for _, t := range teachers {
-		subjectOf[t.ID] = t.Subject
+// for every slot it takes the subject that is most behind (periods left / days left).
+// days start with a different subject so bangla is not always first period.
+// what could not be placed comes back in missing (subject -> periods)
+func MakeRoutine(class string, lessons []Lesson, days []string, perDay int, busy map[BusyKey]bool) (week []models.TimetableSlot, missing map[string]int) {
+	left := map[string]int{}
+	teacher := map[string]int{}
+	var order []string
+	for _, l := range lessons {
+		if l.Periods > 0 {
+			left[l.Subject] = l.Periods
+			teacher[l.Subject] = l.TeacherID
+			order = append(order, l.Subject)
+		}
 	}
-	used := make(map[int]int) // teacher ID -> lessons given to this class this week
-	var week []models.TimetableSlot
+	if len(order) == 0 || len(days) == 0 {
+		return nil, left
+	}
+	maxADay := func(subj string) int {
+		total := 0
+		for _, l := range lessons {
+			if l.Subject == subj {
+				total = l.Periods
+			}
+		}
+		return (total + len(days) - 1) / len(days)
+	}
+	free := func(subj, day string, p int) bool {
+		t := teacher[subj]
+		return t == 0 || !busy[BusyKey{t, day, p}]
+	}
+
+	placed := map[string]map[int]string{} // day -> period -> subject
+	for di, day := range days {
+		placed[day] = map[int]string{}
+		today := map[string]int{}
+		prev := ""
+		for p := 1; p <= perDay; p++ {
+			best, bestScore := "", -1.0
+			for i := range order {
+				subj := order[(i+di)%len(order)]
+				if left[subj] == 0 || subj == prev || today[subj] >= maxADay(subj) || !free(subj, day, p) {
+					continue
+				}
+				if score := float64(left[subj]) / float64(len(days)-di); score > bestScore {
+					best, bestScore = subj, score
+				}
+			}
+			prev = best
+			if best != "" {
+				placed[day][p] = best
+				left[best]--
+				today[best]++
+			}
+		}
+	}
+
+	// second try for what is left: any empty slot where the teacher is free
+	for _, day := range days {
+		for p := 1; p <= perDay; p++ {
+			if placed[day][p] != "" {
+				continue
+			}
+			for _, subj := range order {
+				if left[subj] > 0 && free(subj, day, p) {
+					placed[day][p] = subj
+					left[subj]--
+					break
+				}
+			}
+		}
+	}
+
+	// third try: swap. X is left over and slot E is empty because X's teacher is
+	// busy then. find a filled slot F where X's teacher is free, and whose subject Y
+	// can move to E. then Y goes to E and X to F
+	for _, x := range order {
+		for left[x] > 0 && swapIn(x, days, perDay, placed, free) {
+			left[x]--
+		}
+	}
 
 	for _, day := range days {
-		lastSubject := ""
-		for _, p := range Periods {
-			var free []TeacherInfo
-			for _, t := range teachers {
-				if !busy[BusyKey{t.ID, day, p.No}] {
-					free = append(free, t)
-				}
+		for p := 1; p <= perDay; p++ {
+			if subj := placed[day][p]; subj != "" {
+				week = append(week, models.TimetableSlot{Class: class, Day: day, PeriodNo: p, Subject: subj, TeacherID: teacher[subj]})
 			}
-			// Subjects other classes are already having in this period.
-			taughtElsewhere := make(map[string]bool)
-			for k := range busy {
-				if k.Day == day && k.Period == p.No {
-					taughtElsewhere[subjectOf[k.TeacherID]] = true
-				}
-			}
-
-			slot := models.TimetableSlot{Class: class, Day: day, PeriodNo: p.No, Subject: FreePeriodSubject}
-			if best, ok := pickTeacher(free, used, lastSubject, taughtElsewhere); ok {
-				slot.Subject, slot.TeacherID, slot.TeacherName = best.Subject, best.ID, best.Name
-				used[best.ID]++
-			}
-			lastSubject = slot.Subject
-			week = append(week, slot)
 		}
 	}
-	return week
-}
-
-// pickTeacher gives each free teacher a penalty score and returns the lowest:
-//   - +1000 if their subject is the one the class just had (no double Maths),
-//   - +100 if their subject is being taught in another class this period, so a
-//     same-subject colleague stays free to cover if a teacher is absent,
-//   - +1 for every lesson they already gave this class this week (balance).
-//
-// Ties go to the teacher listed first, so the result is predictable.
-func pickTeacher(free []TeacherInfo, used map[int]int, lastSubject string, taughtElsewhere map[string]bool) (TeacherInfo, bool) {
-	best, bestScore := TeacherInfo{}, -1
-	for _, t := range free {
-		score := used[t.ID]
-		if taughtElsewhere[t.Subject] {
-			score += 100
-		}
-		if t.Subject == lastSubject {
-			score += 1000
-		}
-		if bestScore < 0 || score < bestScore {
-			best, bestScore = t, score
+	missing = map[string]int{}
+	for subj, n := range left {
+		if n > 0 {
+			missing[subj] = n
 		}
 	}
-	return best, bestScore >= 0
+	return week, missing
 }
 
-// RankSubstitutes orders the free teachers who could cover a lesson:
-//  1. same subject as the absent teacher first (the class can continue the topic),
-//  2. then the lightest workload that day (fair sharing of extra duties),
-//  3. then by name, so the order is stable and predictable.
+// swapIn tries one swap for subject x (see MakeRoutine). true = x was placed
+func swapIn(x string, days []string, perDay int, placed map[string]map[int]string, free func(string, string, int) bool) bool {
+	for _, ed := range days {
+		for ep := 1; ep <= perDay; ep++ {
+			if placed[ed][ep] != "" {
+				continue
+			}
+			for _, fd := range days {
+				for fp := 1; fp <= perDay; fp++ {
+					y := placed[fd][fp]
+					if y == "" || y == x || !free(x, fd, fp) || !free(y, ed, ep) {
+						continue
+					}
+					placed[ed][ep], placed[fd][fp] = y, x
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// RankSubstitutes sorts the free teachers for a cover:
+// same subject first (class can go on with the topic), then who has less
+// classes that day, then by name so the order is always same
 func RankSubstitutes(subject string, free []TeacherInfo, loadThatDay map[int]int) []models.CoverCandidate {
 	out := make([]models.CoverCandidate, 0, len(free))
 	for _, t := range free {

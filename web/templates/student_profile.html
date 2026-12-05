@@ -1,0 +1,90 @@
+{{define "content"}}
+{{$p := .Progress}}{{$st := .Student}}
+<div class="page-head">
+  <div>
+    <h2>{{$st.Name}}</h2>
+    <p>Class {{$st.Class}}-{{$st.Section}} · Roll {{$st.RollNo}}{{if .ClassTeacherName}} · Class teacher: {{.ClassTeacherName}}{{end}}</p>
+  </div>
+  <div class="row">
+    <a class="btn" href="/students">Back to list</a>
+    <a class="btn btn-primary" href="/report-card?student_id={{$st.ID}}">Report card</a>
+  </div>
+</div>
+
+{{if $p.Flags}}
+<section class="card flag-box">
+  <div class="card-body">
+    <h3>Flagged</h3>
+    <ul class="flags">{{range $p.Flags}}<li>{{.}}</li>{{end}}</ul>
+  </div>
+</section>
+{{else if not (or $p.HasAttendance $p.HasMarks $p.HasHomework)}}
+<p class="text-muted text-sm">No data yet, nothing to check.</p>
+{{else}}
+<p class="text-muted text-sm">No flags. Attendance, marks and homework look fine.</p>
+{{end}}
+
+<section class="card stats">
+  <div class="stat"><p class="k">Attendance</p><p class="v">{{if $p.HasAttendance}}{{pct $p.Attendance}}%{{else}}–{{end}}</p><p class="s">last {{.WindowDays}} days</p></div>
+  <div class="stat"><p class="k">Marks</p><p class="v">{{if $p.HasMarks}}{{pct $p.Marks}}%{{else}}–{{end}}</p><p class="s">all exams</p></div>
+  <div class="stat"><p class="k">Homework given</p><p class="v">{{if $p.HasHomework}}{{pct $p.Homework}}%{{else}}–{{end}}</p><p class="s">of what was due</p></div>
+  <div class="stat"><p class="k">Fees due</p><p class="v">{{if gt .Owed 0.0}}Tk {{money .Owed}}{{else}}0{{end}}</p><p class="s">unpaid amount</p></div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h3>Marks</h3><span class="text-muted text-xs">percent, under 40 is fail</span></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Subject</th>{{range .ExamTypes}}<th class="num">{{examName .}}</th>{{end}}</tr></thead>
+      <tbody>{{range .SubjectRows}}
+        <tr><td class="strong">{{.Subject}}</td>
+          {{range .Exams}}<td class="num">{{if .Has}}<span class="{{if not .Passed}}text-bad{{end}}">{{pct .Percent}}</span>{{else}}<span class="text-muted">–</span>{{end}}</td>{{end}}</tr>
+      {{end}}</tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>Details</h3></div>
+    <div class="card-body">
+      <dl class="details">
+        <dt>Class</dt><dd>{{$st.Class}}-{{$st.Section}}, roll {{$st.RollNo}}</dd>
+        <dt>Gender</dt><dd>{{if $st.Gender}}{{$st.Gender}}{{else}}–{{end}}</dd>
+        <dt>Birth date</dt><dd>{{if $st.BirthDate}}{{$st.BirthDate}}{{else}}–{{end}}</dd>
+        <dt>Blood group</dt><dd>{{if $st.BloodGroup}}{{$st.BloodGroup}}{{else}}–{{end}}</dd>
+        <dt>Guardian</dt><dd>{{if $st.GuardianName}}{{$st.GuardianName}}{{else}}–{{end}}</dd>
+        <dt>Phone</dt><dd>{{if $st.ParentPhone}}<a class="btn-link" href="tel:{{$st.ParentPhone}}">{{$st.ParentPhone}}</a>{{else}}–{{end}}</dd>
+        <dt>Address</dt><dd>{{if $st.Address}}{{$st.Address}}{{else}}–{{end}}</dd>
+        <dt>User ID</dt><dd>{{if .Username}}<span class="mono">{{.Username}}</span>{{else}}no login{{end}}</dd>
+      </dl>
+    </div>
+  </section>
+</div>
+
+{{if .User.IsAdmin}}
+<details class="card add-box">
+  <summary class="card-head"><h3>Edit details</h3></summary>
+  <form method="POST" action="/students/update" class="card-body form-grid">
+    <input type="hidden" name="id" value="{{$st.ID}}">
+    <div class="span-2"><label class="label" for="p-name">Full name</label><input class="input" id="p-name" name="name" value="{{$st.Name}}" required maxlength="100"></div>
+    <div><label class="label" for="p-gender">Gender</label>
+      <select class="input" id="p-gender" name="gender"><option value="">–</option>{{range .Genders}}<option {{if eq . $st.Gender}}selected{{end}}>{{.}}</option>{{end}}</select></div>
+    <div><label class="label" for="p-birth">Birth date</label><input class="input" id="p-birth" name="birth_date" type="date" value="{{$st.BirthDate}}" min="1990-01-01" max="{{.Today}}"></div>
+    <div><label class="label" for="p-class">Class</label>
+      <select class="input" id="p-class" name="class">{{range .Classes}}<option {{if eq . $st.Class}}selected{{end}}>{{.}}</option>{{end}}</select></div>
+    <div><label class="label" for="p-section">Section</label>
+      <select class="input" id="p-section" name="section">{{range .Sections}}<option {{if eq . $st.Section}}selected{{end}}>{{.}}</option>{{end}}</select></div>
+    <div><label class="label" for="p-roll">Roll</label><input class="input" id="p-roll" name="roll_no" type="number" min="1" max="9999" value="{{$st.RollNo}}" required></div>
+    <div><label class="label" for="p-blood">Blood group</label>
+      <select class="input" id="p-blood" name="blood_group"><option value="">Not known</option>{{range .BloodGroups}}<option {{if eq . $st.BloodGroup}}selected{{end}}>{{.}}</option>{{end}}</select></div>
+    <div class="span-2"><label class="label" for="p-guardian">Guardian's name</label><input class="input" id="p-guardian" name="guardian_name" value="{{$st.GuardianName}}" maxlength="100"></div>
+    <div><label class="label" for="p-phone">Guardian's phone</label><input class="input" id="p-phone" name="parent_phone" value="{{$st.ParentPhone}}" maxlength="20" pattern="[0-9 +\-]{6,20}" inputmode="tel"></div>
+    <div class="span-all"><label class="label" for="p-address">Address</label><input class="input" id="p-address" name="address" value="{{$st.Address}}" maxlength="200"></div>
+    <div class="span-all"><button type="submit" class="btn btn-primary">Save</button></div>
+  </form>
+  <form method="POST" action="/students/delete" class="card-foot" data-confirm="Delete {{$st.Name}}? Attendance, marks, fees and homework of this student are deleted too.">
+    <input type="hidden" name="id" value="{{$st.ID}}">
+    <button type="submit" class="btn btn-sm btn-danger">Delete student</button>
+  </form>
+</details>
+{{end}}
+{{end}}

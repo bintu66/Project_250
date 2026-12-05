@@ -4,8 +4,8 @@ import (
 	"school-monitor/models"
 )
 
-// ListAssignments returns assignments (optionally one class only) with counts.
-// When studentID is not 0, each assignment also carries that student's own status.
+// ListAssignments with counts (class "" = all).
+// if studentID != 0 each one also has that student's own status
 func ListAssignments(class string, studentID int) ([]models.Assignment, error) {
 	rows, err := DB.Query(`
 		SELECT a.id, a.title, a.description, a.class, a.subject, a.due_date::text,
@@ -33,7 +33,6 @@ func ListAssignments(class string, studentID int) ([]models.Assignment, error) {
 	return list, rows.Err()
 }
 
-// AssignmentByID loads one assignment.
 func AssignmentByID(id int) (models.Assignment, error) {
 	var a models.Assignment
 	err := DB.QueryRow(`SELECT id, title, description, class, subject, due_date::text FROM assignments WHERE id = $1`, id).
@@ -41,21 +40,20 @@ func AssignmentByID(id int) (models.Assignment, error) {
 	return a, notFound(err)
 }
 
-// CreateAssignment adds homework for a class.
 func CreateAssignment(a models.Assignment) error {
 	_, err := DB.Exec(`INSERT INTO assignments (title, description, class, subject, due_date) VALUES ($1, $2, $3, $4, $5)`,
 		a.Title, a.Description, a.Class, a.Subject, a.DueDate)
 	return err
 }
 
-// DeleteAssignment removes homework and its submissions.
+// DeleteAssignment, answers are deleted too
 func DeleteAssignment(id int) error {
 	res, err := DB.Exec(`DELETE FROM assignments WHERE id = $1`, id)
 	return mustAffect(res, err)
 }
 
-// Submissions lists every student of the assignment's class with their submission
-// (Status "" when they have not submitted). studentID != 0 limits it to one student.
+// Submissions: every student of the class with their answer
+// (Status "" = not given). studentID != 0 = only that student
 func Submissions(a models.Assignment, studentID int) ([]models.Submission, error) {
 	rows, err := DB.Query(`
 		SELECT s.id, s.name, s.roll_no,
@@ -64,7 +62,7 @@ func Submissions(a models.Assignment, studentID int) ([]models.Submission, error
 		FROM students s
 		LEFT JOIN assignment_submissions x ON x.student_id = s.id AND x.assignment_id = $1
 		WHERE s.class = $2 AND ($3 = 0 OR s.id = $3)
-		ORDER BY s.roll_no`, a.ID, a.Class, studentID)
+		ORDER BY s.section, s.roll_no`, a.ID, a.Class, studentID)
 	if err != nil {
 		return nil, err
 	}
@@ -80,8 +78,8 @@ func Submissions(a models.Assignment, studentID int) ([]models.Submission, error
 	return list, rows.Err()
 }
 
-// SubmitHomework saves a student's answer. Re-submitting replaces the text,
-// but an already graded answer stays graded until the teacher re-grades it.
+// SubmitHomework saves the answer. sending again replaces the text
+// and the teacher has to check it again
 func SubmitHomework(assignmentID, studentID int, text string) error {
 	_, err := DB.Exec(`
 		INSERT INTO assignment_submissions (assignment_id, student_id, submission_text, status, submitted_at)
@@ -93,10 +91,10 @@ func SubmitHomework(assignmentID, studentID int, text string) error {
 	return err
 }
 
-// GradeHomework records a grade and feedback for a submitted answer.
+// GradeHomework saves grade + comment
 func GradeHomework(assignmentID, studentID int, grade, feedback string) error {
 	res, err := DB.Exec(`
 		UPDATE assignment_submissions SET status = 'graded', grade = $3, feedback = $4
 		WHERE assignment_id = $1 AND student_id = $2`, assignmentID, studentID, grade, feedback)
-	return mustAffect(res, err) // ErrNotFound = nothing submitted yet, so nothing to grade
+	return mustAffect(res, err) // nothing submitted = nothing to grade
 }

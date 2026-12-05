@@ -1,4 +1,4 @@
-// Command school-monitor runs SchoolOS as a normal web server (locally or in Docker).
+// main.go starts the server (on my pc or in docker)
 package main
 
 import (
@@ -24,7 +24,7 @@ func main() {
 	srv := &http.Server{
 		Addr:    ":" + a.Config.Port,
 		Handler: a.Handler,
-		// Timeouts stop slow or stuck clients from holding connections forever.
+		// timeouts so a slow client cant hold the connection forever
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -38,7 +38,7 @@ func main() {
 		}
 	}()
 
-	// Graceful shutdown: on Ctrl+C or "docker stop", finish requests in progress first.
+	// on ctrl+c / docker stop, let running requests finish first
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop

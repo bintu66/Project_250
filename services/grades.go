@@ -1,6 +1,5 @@
-// Package services holds the school's rules and calculations as plain Go
-// functions. They take values and return values (no database, no HTTP), which
-// makes them easy to read, explain and unit-test.
+// Package services has the school rules (grades, flags, timetable).
+// no db and no http here, just plain functions so they are easy to test
 package services
 
 import (
@@ -9,10 +8,10 @@ import (
 	"school-monitor/models"
 )
 
-// PassMark is the minimum percentage needed to pass a subject.
+// PassMark: need 40% to pass a subject
 const PassMark = 40.0
 
-// gradeBands is the grading scale, highest first. One table, used everywhere.
+// grade table, highest first
 var gradeBands = []struct {
 	MinPercent float64
 	Letter     string
@@ -26,7 +25,7 @@ var gradeBands = []struct {
 	{0, "F", 0.0},
 }
 
-// Percent converts a score to a percentage (0 when maxScore is not positive).
+// Percent gives score as % (0 if max is 0)
 func Percent(score, maxScore float64) float64 {
 	if maxScore <= 0 {
 		return 0
@@ -34,7 +33,7 @@ func Percent(score, maxScore float64) float64 {
 	return score / maxScore * 100
 }
 
-// Grade returns the letter grade and GPA points for a percentage.
+// Grade gives letter grade + gpa for a %
 func Grade(percent float64) (letter string, gpa float64) {
 	for _, band := range gradeBands {
 		if percent >= band.MinPercent {
@@ -44,10 +43,10 @@ func Grade(percent float64) (letter string, gpa float64) {
 	return "F", 0
 }
 
-// Round1 rounds to one decimal place for display.
+// Round1 rounds to 1 decimal
 func Round1(x float64) float64 { return math.Round(x*10) / 10 }
 
-// SubjectResultFor grades one subject.
+// SubjectResultFor makes the result of one subject
 func SubjectResultFor(subject string, score, maxScore float64) models.SubjectResult {
 	pct := Percent(score, maxScore)
 	letter, gpa := Grade(pct)
@@ -57,9 +56,8 @@ func SubjectResultFor(subject string, score, maxScore float64) models.SubjectRes
 	}
 }
 
-// Summarize fills in the overall result of a report card from its subjects.
-// As in most school boards, failing ANY subject means the overall result is a fail
-// (and the overall grade becomes F), even if the average is high.
+// Summarize fills the total of a report card.
+// fail in any subject = overall fail (grade F), even if average is good
 func Summarize(card *models.ReportCard) {
 	card.TotalScore, card.TotalMax, card.GPA = 0, 0, 0
 	card.HasResults = len(card.Subjects) > 0

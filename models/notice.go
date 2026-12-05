@@ -1,6 +1,6 @@
 package models
 
-// Notice is an announcement, optionally for one class only.
+// Notice for everyone or one class
 type Notice struct {
 	ID         int
 	Title      string

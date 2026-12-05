@@ -1,50 +1,43 @@
 {{define "content"}}
-{{if .User.IsStaff}}
-<section class="card no-print">
-  <form method="GET" action="/report-card" class="card-body form-grid">
-    <div style="grid-column: span 2">
-      <label class="label" for="student_id">Student</label>
-      <select class="input" id="student_id" name="student_id" required>
-        <option value="">Choose a student…</option>
-        {{range .Students}}<option value="{{.ID}}" {{if $.Card}}{{if eq .ID $.Card.Student.ID}}selected{{end}}{{end}}>{{.Name}} ({{.RollNo}}, class {{.Class}})</option>{{end}}
-      </select>
-    </div>
-    <div>
-      <label class="label" for="exam">Exam</label>
-      <select class="input" id="exam" name="exam">{{range .ExamTypes}}<option value="{{.}}" {{if eq . $.Exam}}selected{{end}}>{{title .}}</option>{{end}}</select>
-    </div>
-    <div><button type="submit" class="btn w-full">Show report card</button></div>
-  </form>
-</section>
-{{else}}
-<section class="card no-print">
-  <form method="GET" action="/report-card" class="card-body flex items-end gap-2">
-    <div><label class="label" for="exam">Exam</label>
-      <select class="input" id="exam" name="exam">{{range .ExamTypes}}<option value="{{.}}" {{if eq . $.Exam}}selected{{end}}>{{title .}}</option>{{end}}</select></div>
-    <button type="submit" class="btn">Show</button>
-  </form>
-</section>
-{{end}}
+<div class="page-head no-print"><h2>{{if .User.IsStudent}}My report card{{else}}Report card{{end}}</h2></div>
+
+<form method="GET" action="/report-card" class="card card-body row-end no-print">
+  {{if .User.IsStaff}}
+  <div><label class="label" for="rc-class">Class</label>
+    <select class="input" id="rc-class" name="class" data-autosubmit>{{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{end}}</select></div>
+  <div style="flex: 1; min-width: 240px"><label class="label" for="student_id">Student</label>
+    <select class="input" id="student_id" name="student_id" required data-autosubmit>
+      <option value="">Choose a student</option>
+      {{range .Students}}<option value="{{.ID}}" {{if $.Card}}{{if eq .ID $.Card.Student.ID}}selected{{end}}{{end}}>{{.RollNo}}. {{.Name}}</option>{{end}}
+    </select></div>
+  {{end}}
+  <div><label class="label" for="exam">Exam</label>
+    <select class="input" id="exam" name="exam" data-autosubmit>{{range .ExamTypes}}<option value="{{.}}" {{if eq . $.Exam}}selected{{end}}>{{examName .}}</option>{{end}}</select></div>
+  <button type="submit" class="btn">Show</button>
+</form>
 
 {{with .Card}}
 <article class="card">
   <header class="card-head">
     <div>
-      <p class="text-xs text-muted uppercase tracking-wide">{{$.AppName}} · Report card · {{title .ExamType}}</p>
-      <h2 class="text-lg font-semibold text-strong mt-1">{{.Student.Name}}</h2>
-      <p>Roll {{.Student.RollNo}} · Class {{.Student.Class}}-{{.Student.Section}}</p>
+      <p class="text-xs text-muted">{{$.SchoolName}} · Report card · {{examName .ExamType}}</p>
+      <h3 style="font-size: 18px">{{.Student.Name}}</h3>
+      <p>Class {{.Student.Class}}-{{.Student.Section}} · Roll {{.Student.RollNo}}</p>
     </div>
-    <button type="button" class="btn no-print" onclick="window.print()">Print / save as PDF</button>
+    <div class="row no-print">
+      {{if $.User.IsStaff}}<a class="btn" href="/students/view?id={{.Student.ID}}">Profile</a>{{end}}
+      <button type="button" class="btn btn-primary" onclick="window.print()">Print</button>
+    </div>
   </header>
 
   {{if .HasResults}}
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Subject</th><th class="num">Score</th><th class="num">Out of</th><th class="num">Percent</th><th>Grade</th><th class="num">GPA</th><th>Result</th></tr></thead>
+    <thead><tr><th>Subject</th><th class="num">Marks</th><th class="num">Out of</th><th class="num">%</th><th>Grade</th><th class="num">GPA</th><th>Result</th></tr></thead>
     <tbody>
     {{range .Subjects}}
       <tr>
         <td class="strong">{{.Subject}}</td><td class="num">{{.Score}}</td><td class="num">{{.MaxScore}}</td>
-        <td class="num">{{pct .Percent}}%</td><td>{{.Grade}}</td><td class="num">{{printf "%.1f" .GPA}}</td>
+        <td class="num">{{pct .Percent}}</td><td>{{.Grade}}</td><td class="num">{{printf "%.1f" .GPA}}</td>
         <td>{{if .Passed}}<span class="badge badge-ok">Pass</span>{{else}}<span class="badge badge-bad">Fail</span>{{end}}</td>
       </tr>
     {{end}}
@@ -52,16 +45,14 @@
   </table></div>
   <div class="stats" style="border-top: 1px solid var(--border)">
     <div class="stat"><p class="k">Total</p><p class="v">{{.TotalScore}} / {{.TotalMax}}</p><p class="s">{{pct .Percent}}%</p></div>
-    <div class="stat"><p class="k">Overall grade</p><p class="v">{{.Grade}}</p><p class="s">GPA {{printf "%.2f" .GPA}} / 4.00</p></div>
-    <div class="stat"><p class="k">Result</p><p class="v {{if .Passed}}text-ok{{else}}text-bad{{end}}">{{if .Passed}}Pass{{else}}Fail{{end}}</p><p class="s">{{if not .Passed}}failed at least one subject{{else}}all subjects ≥ {{$.PassMark}}%{{end}}</p></div>
-    <div class="stat"><p class="k">Attendance</p><p class="v">{{if .HasAttendance}}{{pct .AttendanceRate}}%{{else}}–{{end}}</p><p class="s">whole year so far</p></div>
+    <div class="stat"><p class="k">Grade</p><p class="v">{{.Grade}}</p><p class="s">GPA {{printf "%.2f" .GPA}} out of 4</p></div>
+    <div class="stat"><p class="k">Result</p><p class="v {{if .Passed}}text-ok{{else}}text-bad{{end}}">{{if .Passed}}Pass{{else}}Fail{{end}}</p><p class="s">{{if not .Passed}}failed in a subject{{else}}passed every subject{{end}}</p></div>
+    <div class="stat"><p class="k">Attendance</p><p class="v">{{if .HasAttendance}}{{pct .AttendanceRate}}%{{else}}–{{end}}</p><p class="s">this year</p></div>
   </div>
   {{else}}
-  <p class="empty">No {{.ExamType}} marks have been entered for this student yet.</p>
+  <p class="empty">No {{examName .ExamType}} marks for this student yet.</p>
   {{end}}
-  <footer class="card-body text-xs text-muted" style="border-top: 1px solid var(--border)">
-    Grading: A+ ≥ 80, A ≥ 70, B ≥ 60, C ≥ 50, D ≥ 40, F below 40. Failing any subject makes the overall result a fail.
-  </footer>
+  <p class="card-foot">A+ 80 and up, A 70, B 60, C 50, D 40, F below 40. Failing one subject fails the whole result.</p>
 </article>
 {{end}}
 {{end}}

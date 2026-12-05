@@ -1,49 +1,153 @@
 {{define "content"}}
 <div class="page-head">
-  <div><h2>Timetable{{if .Class}}: class {{.Class}}{{end}}</h2>
-    <p>Weekly routine. The generator never puts a teacher in two classes at the same time, and the database refuses such a booking as a second safety net.</p></div>
+  <div>
+    {{if .Teacher}}<h2>{{if eq .Teacher.ID .MyTeacherID}}My routine{{else}}{{.Teacher.Name}}{{end}}</h2>
+      <p>{{.Teacher.Subject}} · {{.PeriodCount}} periods a week{{if .ClassTeacherOf}} · class teacher of class {{.ClassTeacherOf}}{{end}}</p>
+    {{else}}<h2>Class {{.Class}} routine</h2>
+      <p>{{len .Periods}} periods a day{{if .ClassTeacherName}} · class teacher: {{.ClassTeacherName}}{{end}}</p>
+    {{end}}
+  </div>
   {{if not .User.IsStudent}}
-  <form method="GET" action="/timetable" class="flex items-end gap-2">
-    <div><label class="label" for="class">Class</label>
-      <select class="input" id="class" name="class">{{range .Classes}}<option value="{{.}}" {{if eq . $.Class}}selected{{end}}>Class {{.}}</option>{{end}}</select></div>
+  <form method="GET" action="/timetable" class="row-end">
+    <div><label class="label" for="teacher">Teacher's routine</label>
+      <select class="input" id="teacher" name="teacher" data-autosubmit>
+        <option value="">Choose a teacher</option>
+        {{range .Teachers}}<option value="{{.ID}}" {{if $.Teacher}}{{if eq .ID $.Teacher.ID}}selected{{end}}{{end}}>{{.Name}}{{if eq .ID $.MyTeacherID}} (me){{end}}</option>{{end}}
+      </select></div>
     <button type="submit" class="btn">Show</button>
   </form>
   {{end}}
 </div>
 
-{{if .User.IsAdmin}}
-<section class="card card-body flex flex-wrap items-center justify-between gap-3">
-  <p class="text-xs text-muted">Generating replaces class {{.Class}}'s routine. Each period gets the free teacher who has taught this class least so far, avoiding the same subject twice in a row.</p>
-  <div class="flex gap-2">
-    <form method="POST" action="/timetable/generate"><input type="hidden" name="class" value="{{.Class}}"><button type="submit" class="btn btn-primary">{{if .HasSchedule}}Regenerate{{else}}Generate{{end}} timetable</button></form>
-    {{if .HasSchedule}}<form method="POST" action="/timetable/clear" data-confirm="Delete class {{.Class}}'s timetable?"><input type="hidden" name="class" value="{{.Class}}"><button type="submit" class="btn btn-danger">Clear</button></form>{{end}}
-  </div>
-</section>
+{{if not .User.IsStudent}}
+<nav class="tabs" aria-label="Class routine">
+  <span class="tabs-label">Class</span>
+  {{range .Classes}}<a href="/timetable?class={{.}}" class="{{if and (not $.Teacher) (eq . $.Class)}}on{{end}}">{{.}}</a>{{end}}
+</nav>
 {{end}}
 
+{{if .Teacher}}
 <section class="card">
-  {{if .HasSchedule}}
-  <div class="table-wrap"><table class="table">
-    <thead><tr><th>Day</th>{{range .Periods}}<th>P{{.No}}<br><span class="font-normal">{{.Start}}–{{.End}}</span></th>{{end}}</tr></thead>
+  <div class="table-wrap"><table class="table routine">
+    <thead><tr><th>Day</th>{{range .Periods}}<th>{{.No}}<span class="period-time">{{.Start}}–{{.End}}</span></th>{{end}}</tr></thead>
     <tbody>
     {{range $day := .Days}}
       <tr>
         <td class="strong">{{$day}}</td>
-        {{range $.Periods}}{{$slot := index (index $.Grid $day) .No}}
-        <td {{if and $.MyTeacherID (eq $slot.TeacherID $.MyTeacherID)}}style="background: var(--info-bg)"{{end}}>
-          {{if $slot.Subject}}
-            <span class="{{if $slot.TeacherID}}text-strong font-medium{{else}}text-muted{{end}}">{{$slot.Subject}}</span><br>
-            <span class="text-muted">{{if $slot.TeacherName}}{{$slot.TeacherName}}{{else}}no teacher{{end}}</span>
-          {{else}}<span class="text-muted">–</span>{{end}}
+        {{range $.Periods}}{{$slot := index (index $.TeacherGrid $day) .No}}
+        <td>{{if $slot.Class}}<a class="text-strong" href="/timetable?class={{$slot.Class}}">Class {{$slot.Class}}</a><br><span class="text-muted text-xs">{{$slot.Subject}}</span>{{else}}<span class="text-muted">–</span>{{end}}</td>
+        {{end}}
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  {{if eq .PeriodCount 0}}<p class="card-foot">No periods yet. The head teacher makes the routines.</p>
+  {{else if .User.IsAdmin}}<p class="card-foot">To change a period, open the class (click it).</p>{{end}}
+</section>
+
+{{else}}
+<section class="card">
+  {{if .User.IsAdmin}}
+  <div class="card-head">
+    <p>"Make routine" fills the week from the subjects and teachers below. Then click any period to change it.</p>
+    <div class="row">
+      <form method="POST" action="/timetable/generate"{{if .HasSchedule}} data-confirm="Make the routine of class {{.Class}} again? Changes made by hand will be lost."{{end}}><input type="hidden" name="class" value="{{.Class}}"><button type="submit" class="btn btn-primary">{{if .HasSchedule}}Make again{{else}}Make routine{{end}}</button></form>
+      {{if .HasSchedule}}<form method="POST" action="/timetable/clear" data-confirm="Clear the routine of class {{.Class}}?"><input type="hidden" name="class" value="{{.Class}}"><button type="submit" class="btn btn-danger">Clear</button></form>{{end}}
+    </div>
+  </div>
+  {{end}}
+
+  {{if or .HasSchedule .User.IsAdmin}}
+  <div class="table-wrap"><table class="table routine">
+    <thead><tr><th>Day</th>{{range .Periods}}<th>{{.No}}<span class="period-time">{{.Start}}–{{.End}}</span></th>{{end}}</tr></thead>
+    <tbody>
+    {{range $day := .Days}}
+      <tr>
+        <td class="strong">{{$day}}</td>
+        {{range $p := $.Periods}}{{$slot := index (index $.Grid $day) .No}}
+        <td {{if and $.MyTeacherID $slot.TeacherID (eq $slot.TeacherID $.MyTeacherID)}}class="my-lesson"{{end}}>
+          {{if $.User.IsAdmin}}
+          <details class="cell-edit">
+            <summary>{{template "cell" $slot}}</summary>
+            <form method="POST" action="/timetable/set" class="cell-form">
+              <input type="hidden" name="class" value="{{$.Class}}"><input type="hidden" name="day" value="{{$day}}"><input type="hidden" name="period" value="{{$p.No}}">
+              <label class="label">{{$day}}, period {{$p.No}}
+                <select class="input input-sm" name="subject">
+                  <option value="">Empty</option>
+                  {{range $.Plan}}<option value="{{.Subject}}" {{if eq .Subject $slot.Subject}}selected{{end}}>{{.Subject}}{{if .TeacherName}} · {{.TeacherName}}{{end}}</option>{{end}}
+                </select></label>
+              <button type="submit" class="btn btn-sm btn-primary">Save</button>
+            </form>
+          </details>
+          {{else}}{{template "cell" $slot}}{{end}}
         </td>
         {{end}}
       </tr>
     {{end}}
     </tbody>
   </table></div>
-  {{if .MyTeacherID}}<p class="card-body text-xs text-muted" style="border-top: 1px solid var(--border)">Your own lessons are highlighted.</p>{{end}}
+  {{if and .MyTeacherID (not .User.IsAdmin)}}<p class="card-foot">Your own periods are colored.</p>{{end}}
   {{else}}
-  <p class="empty">No timetable for this class yet.{{if .User.IsAdmin}} Press "Generate timetable" above.{{end}}</p>
+  <p class="empty">No routine for class {{.Class}} yet.</p>
   {{end}}
 </section>
+
+{{if .User.IsAdmin}}
+<details class="card add-box" open>
+  <summary class="card-head"><div><h3>Subjects and teachers of class {{.Class}}</h3><p>Step 1: who teaches each subject and how many periods a week. Step 2: "Make routine" above.</p></div></summary>
+  <form method="POST" action="/timetable/plan" class="card-body stack" id="plan-form" data-slots="{{.Slots}}">
+    <input type="hidden" name="class" value="{{.Class}}">
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Subject</th><th>Teacher</th><th class="num">Periods a week</th></tr></thead>
+      <tbody>
+      {{range .Plan}}{{$subj := .Subject}}{{$tid := .TeacherID}}
+        <tr>
+          <td class="strong">{{.Subject}}</td>
+          <td><select class="input input-sm" name="t_{{.Subject}}">
+            <option value="">Not picked</option>
+            <optgroup label="{{.Subject}} teachers">{{range $.Teachers}}{{if eq .Subject $subj}}<option value="{{.ID}}" {{if eq .ID $tid}}selected{{end}}>{{.Name}} · {{index $.Loads .ID}} a week</option>{{end}}{{end}}</optgroup>
+            <optgroup label="Others">{{range $.Teachers}}{{if ne .Subject $subj}}<option value="{{.ID}}" {{if eq .ID $tid}}selected{{end}}>{{.Name}} ({{.Subject}}) · {{index $.Loads .ID}} a week</option>{{end}}{{end}}</optgroup>
+          </select></td>
+          <td class="num"><input class="input input-sm periods-box" type="number" name="p_{{.Subject}}" value="{{.Periods}}" min="0" max="12" required></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+    <div class="form-grid">
+      <div><label class="label" for="ct">Class teacher</label>
+        <select class="input" id="ct" name="class_teacher"><option value="">Not picked</option>{{range .Teachers}}<option value="{{.ID}}" {{if eq .ID $.ClassTeacherID}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+        <p class="hint">Takes attendance and sees the leaves of this class.</p></div>
+    </div>
+    <div class="form-actions">
+      <span class="text-sm" id="plan-total">{{.PlanTotal}} of {{.Slots}} periods used</span>
+      <button type="submit" class="btn btn-primary">Save plan</button>
+    </div>
+  </form>
+  <p class="card-foot">The number after a teacher is how many periods a week they already have in all classes.</p>
+</details>
+
+<section class="card">
+  <div class="card-head">
+    <div><h3>All classes</h3><p>Makes the routine of every class again, small classes first. Changes made by hand are lost.</p></div>
+    <form method="POST" action="/timetable/generate-all" data-confirm="Make the routines of all 10 classes again?"><button type="submit" class="btn">Make all routines</button></form>
+  </div>
+</section>
+
+<script>
+  // live total of the periods, so the head teacher sees if it fits the week
+  const planForm = document.getElementById('plan-form');
+  const showTotal = () => {
+    let total = 0;
+    planForm.querySelectorAll('.periods-box').forEach((box) => { total += Number(box.value) || 0; });
+    const slots = Number(planForm.dataset.slots);
+    const out = document.getElementById('plan-total');
+    out.textContent = total + ' of ' + slots + ' periods used' + (total > slots ? ' (too many)' : '');
+    out.classList.toggle('text-bad', total > slots);
+  };
+  planForm.addEventListener('input', showTotal);
+</script>
 {{end}}
+{{end}}
+{{end}}
+
+{{define "cell"}}{{if .Subject}}<span class="{{if .TeacherID}}text-strong{{else}}text-muted{{end}}">{{.Subject}}</span><br><span class="text-muted text-xs">{{if .TeacherName}}{{.TeacherName}}{{else}}no teacher{{end}}</span>{{else}}<span class="text-muted">–</span>{{end}}{{end}}

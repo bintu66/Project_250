@@ -2,23 +2,19 @@
 {{$l := .Leave}}
 <div class="page-head">
   <div>
-    <p class="text-xs"><a class="btn-link" href="/leaves">← Leave requests</a></p>
-    <h2>Arrange cover for {{$l.ApplicantName}}</h2>
-    <p>{{$l.ApplicantInfo}} · {{$l.StartDate}}{{if ne $l.StartDate $l.EndDate}} to {{$l.EndDate}}{{end}} · {{.Covered}} of {{len .Plan}} lessons covered.</p>
+    <a class="back-link" href="/leaves">← Leave requests</a>
+    <h2>Cover for {{$l.ApplicantName}}</h2>
+    <p>{{$l.ApplicantInfo}} · {{$l.StartDate}}{{if ne $l.StartDate $l.EndDate}} to {{$l.EndDate}}{{end}} · {{.Covered}} of {{len .Plan}} classes covered</p>
   </div>
   {{if lt .Covered (len .Plan)}}
   <form method="POST" action="/leaves/cover/assign">
     <input type="hidden" name="leave_id" value="{{$l.ID}}"><input type="hidden" name="auto" value="1">
-    <button type="submit" class="btn btn-primary">Auto-assign the best teacher to every lesson</button>
+    <button type="submit" class="btn btn-primary">Fill all automatically</button>
   </form>
   {{end}}
 </div>
 
-<section class="card card-body text-xs text-muted">
-  How suggestions are chosen: only teachers who are <strong class="text-strong">free</strong> in that period (not teaching, not already covering, not on leave) are listed.
-  They are ordered by <strong class="text-strong">same subject first</strong> (the class can keep going with the topic), then by
-  <strong class="text-strong">lightest workload that day</strong> (extra duties are shared fairly).
-</section>
+<p class="text-muted text-sm">Only free teachers are shown. Same subject comes first, then the one with less classes that day.</p>
 
 <section class="card">
   <div class="table-wrap"><table class="table">
@@ -26,12 +22,12 @@
     <tbody>
     {{range .Plan}}{{$item := .}}
       <tr>
-        <td class="tabular-nums strong">{{.Date}}<br><span class="text-muted">{{.Day}}</span></td>
+        <td class="strong">{{.Date}}<br><span class="text-muted">{{.Day}}</span></td>
         <td>P{{.PeriodNo}}<br><span class="text-muted">{{.PeriodTime}}</span></td>
         <td>Class {{.Class}}<br><span class="text-muted">{{.Subject}}</span></td>
-        <td style="min-width: 20rem">
+        <td style="min-width: 320px">
           {{if .SubstituteID}}
-            <div class="flex items-center gap-2">
+            <div class="row">
               <span class="badge badge-ok">covered</span> <span class="strong">{{.SubstituteName}}</span>
               <form method="POST" action="/leaves/cover/remove">
                 <input type="hidden" name="leave_id" value="{{$l.ID}}"><input type="hidden" name="date" value="{{.Date}}"><input type="hidden" name="timetable_id" value="{{.TimetableID}}">
@@ -39,22 +35,22 @@
               </form>
             </div>
           {{else if .Candidates}}
-            <form method="POST" action="/leaves/cover/assign" class="flex gap-2">
+            <form method="POST" action="/leaves/cover/assign" class="row" style="flex-wrap: nowrap">
               <input type="hidden" name="leave_id" value="{{$l.ID}}"><input type="hidden" name="date" value="{{.Date}}"><input type="hidden" name="timetable_id" value="{{.TimetableID}}">
               <select class="input" name="teacher_id" aria-label="Substitute for period {{.PeriodNo}}">
                 {{range $i, $c := .Candidates}}
-                <option value="{{$c.TeacherID}}">{{if eq $i 0}}★ {{end}}{{$c.Name}} · {{$c.Subject}}{{if $c.SameSubject}} (same subject){{end}} · {{$c.LoadThatDay}} lessons that day</option>
+                <option value="{{$c.TeacherID}}">{{$c.Name}} ({{if $c.SameSubject}}same subject{{else}}{{$c.Subject}}{{end}}, {{$c.LoadThatDay}} classes that day){{if eq $i 0}} - best{{end}}</option>
                 {{end}}
               </select>
               <button type="submit" class="btn btn-sm btn-primary">Assign</button>
             </form>
           {{else}}
-            <span class="badge badge-bad">nobody free</span> <span class="text-muted">The class will have a self-study period.</span>
+            <span class="badge badge-bad">nobody free</span> <span class="text-muted">self study period</span>
           {{end}}
         </td>
       </tr>
     {{else}}
-      <tr><td colspan="4" class="empty">{{$l.ApplicantName}} has no timetabled lessons on these school days, so nothing needs cover.</td></tr>
+      <tr><td colspan="4" class="empty">{{$l.ApplicantName}} has no classes on these days, nothing to cover.</td></tr>
     {{end}}
     </tbody>
   </table></div>

@@ -1,5 +1,5 @@
-// Package middleware contains code that runs before the handlers:
-// JWT authentication, role checks, security headers and login rate limiting.
+// Package middleware runs before the handlers: jwt login, roles,
+// security headers and the login limiter
 package middleware
 
 import (
@@ -12,21 +12,20 @@ import (
 	"time"
 )
 
-// A JWT is three base64url parts joined by dots: header.payload.signature
-// The signature is HMAC-SHA256(header.payload, secret). Anyone can READ the
-// payload, but nobody can CHANGE it without the secret, because the signature
-// would no longer match. That is why the role inside it can be trusted.
+// jwt = header.payload.signature (base64url).
+// signature = HMAC-SHA256(header.payload, secret).
+// anyone can read the payload but cant change it without the secret,
+// so we can trust the role inside it
 
-// Claims is the JSON payload of our session token.
+// Claims = what is inside our token
 type Claims struct {
-	UserID   int    `json:"sub"` // "subject": who the token is about
+	UserID   int    `json:"sub"` // user id
 	Role     string `json:"role"`
-	Version  int    `json:"ver"` // must equal users.token_version
+	Version  int    `json:"ver"` // must be same as users.token_version
 	IssuedAt int64  `json:"iat"`
 	Expires  int64  `json:"exp"`
 }
 
-// Errors returned by ParseToken.
 var (
 	ErrTokenInvalid = errors.New("invalid token")
 	ErrTokenExpired = errors.New("token expired")
@@ -34,7 +33,7 @@ var (
 
 var jwtHeader = base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
 
-// CreateToken signs a token for a user that is valid for ttl.
+// CreateToken makes a signed token, valid for ttl
 func CreateToken(secret []byte, userID int, role string, version int, ttl time.Duration, now time.Time) (string, error) {
 	payload, err := json.Marshal(Claims{
 		UserID: userID, Role: role, Version: version,
@@ -47,17 +46,15 @@ func CreateToken(secret []byte, userID int, role string, version int, ttl time.D
 	return unsigned + "." + sign(secret, unsigned), nil
 }
 
-// ParseToken checks the signature FIRST (so we never trust unsigned data),
-// then the expiry, and returns the claims.
+// ParseToken checks the signature FIRST, then expiry
 func ParseToken(secret []byte, token string, now time.Time) (Claims, error) {
 	var c Claims
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 || parts[0] != jwtHeader {
-		// Only our exact header is accepted. This blocks the classic
-		// "alg: none" attack where a token claims it needs no signature.
+		// only our own header is ok. stops the "alg: none" trick
 		return c, ErrTokenInvalid
 	}
-	// hmac.Equal compares in constant time, so timing cannot leak the signature.
+	// constant time compare, so timing doesnt leak anything
 	if !hmac.Equal([]byte(parts[2]), []byte(sign(secret, parts[0]+"."+parts[1]))) {
 		return c, ErrTokenInvalid
 	}

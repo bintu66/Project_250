@@ -3,6 +3,7 @@ package services
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"school-monitor/models"
 )
@@ -48,43 +49,39 @@ func TestSummarizeUsesEachSubjectsMaxScore(t *testing.T) {
 	}
 }
 
-func TestAssessRiskNoData(t *testing.T) {
-	r := AssessRisk(RiskInput{})
-	if r.Level != LevelNoData {
-		t.Fatalf("level = %s, want %s (never pretend a new student is fine)", r.Level, LevelNoData)
+func TestNewStudentHasNoFlags(t *testing.T) {
+	p := CheckStudent(FlagInput{}, 3)
+	if len(p.Flags) != 0 || p.HasAttendance || p.HasMarks || p.HasHomework {
+		t.Fatalf("got %+v", p)
 	}
 }
 
-func TestAssessRiskWeightsAndReasons(t *testing.T) {
-	r := AssessRisk(RiskInput{
+func TestFlagsForWeakStudent(t *testing.T) {
+	p := CheckStudent(FlagInput{
 		AttendedNow: 12, CountedNow: 20, // 60%
-		AttendedPrev: 19, CountedPrev: 20, // 95% -> fell by 35 points
-		Subjects:    []SubjectScore{{"Mathematics", 30, 100}, {"English", 70, 100}}, // 50% overall
-		HomeworkDue: 4, HomeworkMissed: 2,                                           // 50%
-	})
-	// 0.4*60 + 0.4*50 + 0.2*50 = 54
-	if r.Score != 54 || r.Level != LevelWarning {
-		t.Fatalf("score=%v level=%s, want 54 Warning", r.Score, r.Level)
+		AttendedPrev: 19, CountedPrev: 20, // 95%, so dropped 35
+		Subjects:    []SubjectScore{{"Mathematics", 30, 100}, {"English", 70, 100}},
+		HomeworkDue: 4, HomeworkMissed: 2,
+		AbsentStreak: 3,
+	}, 3)
+	if p.Attendance != 60 || p.Marks != 50 || p.Homework != 50 {
+		t.Fatalf("numbers wrong: %+v", p)
 	}
-	joined := strings.Join(r.Reasons, " | ")
-	for _, want := range []string{"below the 75%", "fell from 95% to 60%", "Mathematics is at 30%", "Missed 2 of 4"} {
-		if !strings.Contains(joined, want) {
-			t.Errorf("reasons %q should mention %q", joined, want)
+	all := strings.Join(p.Flags, " | ")
+	for _, want := range []string{"needs 75%", "dropped from 95% to 60%", "Failing Mathematics", "Missed 2 of 4", "3 school days in a row"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("flags %q should have %q", all, want)
 		}
 	}
-	if strings.Contains(joined, "English") {
-		t.Errorf("a passing subject must not be listed as a reason: %q", joined)
+	if strings.Contains(all, "English") {
+		t.Errorf("english is passed, should not be flagged: %q", all)
 	}
 }
 
-func TestAssessRiskReweightsMissingSignals(t *testing.T) {
-	// Only attendance is known: the score is just the attendance rate.
-	r := AssessRisk(RiskInput{AttendedNow: 9, CountedNow: 10})
-	if r.Score != 90 || r.Level != LevelGood || r.HasMarks || r.HasHomework {
-		t.Fatalf("got %+v", r)
-	}
-	if len(r.Reasons) != 1 || r.Reasons[0] != "On track" {
-		t.Errorf("reasons = %v", r.Reasons)
+func TestGoodStudentNotFlagged(t *testing.T) {
+	p := CheckStudent(FlagInput{AttendedNow: 9, CountedNow: 10, AbsentStreak: 2}, 3)
+	if p.Attendance != 90 || len(p.Flags) != 0 {
+		t.Fatalf("got %+v", p)
 	}
 }
 
@@ -105,45 +102,79 @@ func TestAbsenceStreak(t *testing.T) {
 	}
 }
 
-var testTeachers = []TeacherInfo{
-	{1, "Kamal", "Mathematics"}, {2, "Shirin", "Physics"}, {3, "Rezaul", "English"},
-	{4, "Nusrat", "Computer Science"}, {5, "Arif", "Mathematics"},
+var week5 = []string{"Sun", "Mon", "Tue", "Wed", "Thu"}
+
+// lessons of a class with the default periods, teacher ids 1, 2, 3...
+func defaultLessons(class string) []Lesson {
+	var out []Lesson
+	for i, subj := range models.SubjectsFor(class) {
+		out = append(out, Lesson{Subject: subj, TeacherID: i + 1, Periods: models.DefaultPeriods(class, subj)})
+	}
+	return out
 }
 
-func TestBuildWeekNeverDoubleBooks(t *testing.T) {
-	days := []string{"Sun", "Mon", "Tue", "Wed", "Thu"}
-	busy := make(map[BusyKey]bool)
-	for _, class := range []string{"10", "9", "8"} {
-		for _, s := range BuildWeek(class, days, testTeachers, busy) {
-			if s.TeacherID == 0 {
-				continue
+// every class gets all its periods when teachers are free
+func TestMakeRoutineGivesEverySubjectItsPeriods(t *testing.T) {
+	for _, class := range models.Classes {
+		week, missing := MakeRoutine(class, defaultLessons(class), week5, models.PeriodsPerDay(class), nil)
+		if len(missing) > 0 {
+			t.Fatalf("class %s: could not place %v", class, missing)
+		}
+		count := map[string]int{}
+		for _, s := range week {
+			count[s.Subject]++
+		}
+		for _, l := range defaultLessons(class) {
+			if count[l.Subject] != l.Periods {
+				t.Errorf("class %s %s: got %d periods, want %d", class, l.Subject, count[l.Subject], l.Periods)
 			}
+		}
+	}
+}
+
+func TestMakeRoutineNoSameSubjectTwiceInARow(t *testing.T) {
+	week, _ := MakeRoutine("7", defaultLessons("7"), week5, 6, nil)
+	for i := 1; i < len(week); i++ {
+		a, b := week[i-1], week[i]
+		if a.Day == b.Day && b.PeriodNo == a.PeriodNo+1 && a.Subject == b.Subject {
+			t.Errorf("%s periods %d and %d are both %s", a.Day, a.PeriodNo, b.PeriodNo, a.Subject)
+		}
+	}
+}
+
+// same teacher in many classes: never two rooms at once
+func TestMakeRoutineNeverDoubleBooks(t *testing.T) {
+	busy := map[BusyKey]bool{}
+	for _, class := range []string{"10", "9", "8", "7"} {
+		lessons := defaultLessons(class)
+		lessons[0].TeacherID = 99 // one bangla teacher for all 4 classes
+		week, _ := MakeRoutine(class, lessons, week5, 6, busy)
+		for _, s := range week {
 			key := BusyKey{s.TeacherID, s.Day, s.PeriodNo}
 			if busy[key] {
-				t.Fatalf("teacher %d double-booked on %s period %d", s.TeacherID, s.Day, s.PeriodNo)
+				t.Fatalf("teacher %d double booked on %s period %d", s.TeacherID, s.Day, s.PeriodNo)
 			}
 			busy[key] = true
 		}
 	}
 }
 
-func TestBuildWeekAvoidsSameSubjectTwiceInARow(t *testing.T) {
-	week := BuildWeek("10", []string{"Sun", "Mon"}, testTeachers, nil)
-	for i := 1; i < len(week); i++ {
-		if week[i].Day == week[i-1].Day && week[i].Subject == week[i-1].Subject {
-			t.Errorf("%s periods %d and %d are both %s", week[i].Day, week[i-1].PeriodNo, week[i].PeriodNo, week[i].Subject)
+// teacher busy the whole week: the subject cant be placed and is reported
+func TestMakeRoutineReportsMissing(t *testing.T) {
+	busy := map[BusyKey]bool{}
+	for _, d := range week5 {
+		for p := 1; p <= 6; p++ {
+			busy[BusyKey{1, d, p}] = true // teacher 1 = bangla
 		}
 	}
-}
-
-func TestBuildWeekFreePeriodWhenEveryoneBusy(t *testing.T) {
-	busy := map[BusyKey]bool{}
-	for _, tc := range testTeachers {
-		busy[BusyKey{tc.ID, "Sun", 1}] = true
+	week, missing := MakeRoutine("7", defaultLessons("7"), week5, 6, busy)
+	if missing["Bangla"] != models.DefaultPeriods("7", "Bangla") {
+		t.Fatalf("missing = %v, want all bangla periods", missing)
 	}
-	week := BuildWeek("10", []string{"Sun"}, testTeachers, busy)
-	if week[0].TeacherID != 0 || week[0].Subject != FreePeriodSubject {
-		t.Fatalf("period 1 = %+v, want a self-study period", week[0])
+	for _, s := range week {
+		if s.Subject == "Bangla" {
+			t.Fatal("bangla was placed although its teacher is never free")
+		}
 	}
 }
 
@@ -160,5 +191,40 @@ func TestRankSubstitutesPrefersSameSubjectThenLightestLoad(t *testing.T) {
 	}
 	if !got[0].SameSubject {
 		t.Error("Arif should be marked as same subject")
+	}
+}
+
+func TestCheckInStatusByTime(t *testing.T) {
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 6, h, m, 0, 0, time.UTC) }
+	cases := []struct {
+		h, m   int
+		status string
+		open   bool
+	}{
+		{6, 30, "present", false}, // gate not open yet
+		{7, 0, "present", true},
+		{8, 59, "present", true},
+		{9, 0, "late", true}, // first bell
+		{11, 14, "late", true},
+		{11, 15, "late", false}, // tiffin: ask the teacher
+	}
+	for _, c := range cases {
+		status, open := CheckInStatus(at(c.h, c.m))
+		if status != c.status || open != c.open {
+			t.Errorf("%02d:%02d = %s %v, want %s %v", c.h, c.m, status, open, c.status, c.open)
+		}
+	}
+}
+
+func TestFaceSimilarity(t *testing.T) {
+	a := []float64{0.9, 0.9, 0.1, 0.1}
+	if s := FaceSimilarity(a, a); s < 0.999 {
+		t.Errorf("same face = %v", s)
+	}
+	if s := FaceSimilarity(a, []float64{0.1, 0.1, 0.9, 0.9}); s >= FaceMatchMin {
+		t.Errorf("different face matched: %v", s)
+	}
+	if FaceSimilarity(a, []float64{1}) != 0 || FaceSimilarity(nil, nil) != 0 {
+		t.Error("wrong sizes must give 0")
 	}
 }

@@ -24,13 +24,15 @@ func scanLeave(row interface{ Scan(...any) error }) (models.Leave, error) {
 	return l, notFound(err)
 }
 
-// ListLeaves returns the leave requests a user may see:
-// admins see all, teachers see students' requests plus their own,
-// students see only their own. Pending requests come first.
+// ListLeaves: admin sees all. a teacher sees their own, the approved leaves
+// of other teachers (who is away) and the leaves of their own class.
+// student only own. pending ones first
 func ListLeaves(u models.User) ([]models.Leave, error) {
 	rows, err := DB.Query(leaveSelect+`
 		WHERE $1 = 'admin'
-		   OR ($1 = 'teacher' AND (l.student_id IS NOT NULL OR l.teacher_id = $3))
+		   OR ($1 = 'teacher' AND (l.teacher_id = $3
+		        OR (l.teacher_id IS NOT NULL AND l.status = 'approved' AND l.end_date >= CURRENT_DATE - 30)
+		        OR s.class = (SELECT class FROM class_teachers WHERE teacher_id = $3)))
 		   OR ($1 = 'student' AND l.student_id = $2)
 		ORDER BY (l.status = 'pending') DESC, l.start_date DESC, l.id DESC`,
 		u.Role, u.StudentID, u.TeacherID)
@@ -49,21 +51,19 @@ func ListLeaves(u models.User) ([]models.Leave, error) {
 	return list, rows.Err()
 }
 
-// LeaveByID loads one leave request.
 func LeaveByID(id int) (models.Leave, error) {
 	return scanLeave(DB.QueryRow(leaveSelect+` WHERE l.id = $1`, id))
 }
 
-// CreateLeave files a request for a student (teacherID 0) or a teacher (studentID 0).
+// CreateLeave for a student (teacherID 0) or a teacher (studentID 0)
 func CreateLeave(studentID, teacherID int, start, end, reason string) error {
 	_, err := DB.Exec(`INSERT INTO leaves (student_id, teacher_id, start_date, end_date, reason)
 		VALUES (NULLIF($1, 0), NULLIF($2, 0), $3, $4, $5)`, studentID, teacherID, start, end, reason)
 	return err
 }
 
-// ReviewLeave approves or rejects a PENDING request. For an approved student
-// leave, the given school days are marked "excused" in the same transaction, so
-// the decision and the attendance can never get out of step.
+// ReviewLeave approves / rejects a PENDING leave. for a student leave the days
+// are marked excused in the same transaction, so both always match
 func ReviewLeave(l models.Leave, decision, reviewer string, schoolDays []time.Time) error {
 	tx, err := DB.Begin()
 	if err != nil {
@@ -74,7 +74,7 @@ func ReviewLeave(l models.Leave, decision, reviewer string, schoolDays []time.Ti
 	res, err := tx.Exec(`UPDATE leaves SET status = $2, reviewed_by = $3 WHERE id = $1 AND status = 'pending'`,
 		l.ID, decision, reviewer)
 	if err := mustAffect(res, err); err != nil {
-		return err // ErrNotFound: missing or already reviewed
+		return err // not found or already reviewed
 	}
 	if decision == "approved" && l.StudentID != 0 {
 		if err := markExcusedTx(tx, l.StudentID, schoolDays); err != nil {

@@ -1,0 +1,40 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <h2>Attendance requests</h2>
+    <p>{{if .ScopeClass}}Students of class {{.ScopeClass}}{{else}}Students{{end}} who ask to be marked present. Open ones first, then the last 7 days.</p>
+  </div>
+  {{template "attendance-tabs" .}}
+</div>
+
+<section class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Student</th><th>Day</th><th>Note</th><th>Register says</th><th class="num">Answer</th></tr></thead>
+    <tbody>
+    {{range .Requests}}
+      <tr>
+        <td><a class="btn-link" href="/students/view?id={{.StudentID}}">{{.StudentName}}</a><br><span class="text-muted">class {{.Class}}, roll {{.RollNo}}</span></td>
+        <td>{{.Date}}</td>
+        <td>{{if .Note}}{{.Note}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if .NowStatus}}{{if eq .NowStatus "excused"}}on leave{{else}}{{.NowStatus}}{{end}}{{else}}<span class="text-muted">not marked</span>{{end}}</td>
+        <td class="num">
+          {{if eq .Status "pending"}}
+          <form method="POST" action="/attendance/requests/decide" class="row" style="justify-content: flex-end">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <button type="submit" name="decision" value="present" class="btn btn-sm btn-primary">Present</button>
+            <button type="submit" name="decision" value="late" class="btn btn-sm">Late</button>
+            <button type="submit" name="decision" value="refused" class="btn btn-sm btn-danger">Refuse</button>
+          </form>
+          {{else}}
+          <span class="badge {{if eq .Status "refused"}}badge-bad{{else}}badge-ok{{end}}">{{if eq .Status "refused"}}refused{{else}}marked {{.Status}}{{end}}</span>
+          <br><span class="text-muted text-xs">by {{.DecidedBy}}</span>
+          {{end}}
+        </td>
+      </tr>
+    {{else}}
+      <tr><td colspan="5" class="empty">No requests. When a student can't check in, they ask here.</td></tr>
+    {{end}}
+    </tbody>
+  </table></div>
+</section>
+{{end}}

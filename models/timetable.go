@@ -1,6 +1,6 @@
 package models
 
-// TimetableSlot is one lesson in a class's weekly routine.
+// TimetableSlot is one period of a class
 type TimetableSlot struct {
 	ID          int
 	Class       string
@@ -11,17 +11,16 @@ type TimetableSlot struct {
 	TeacherName string
 }
 
-// CoverCandidate is a teacher who could cover a lesson, with the reasons
-// they were ranked where they are.
+// CoverCandidate is a teacher who can cover, with why they are in that place
 type CoverCandidate struct {
 	TeacherID   int
 	Name        string
 	Subject     string
 	SameSubject bool
-	LoadThatDay int // lessons + covers already that day
+	LoadThatDay int // classes + covers that day
 }
 
-// CoverItem is one lesson an absent teacher would have taught on a date.
+// CoverItem is one class the absent teacher would take that day
 type CoverItem struct {
 	Date        string
 	Day         string
@@ -33,10 +32,10 @@ type CoverItem struct {
 
 	SubstituteID   int // 0 = not covered yet
 	SubstituteName string
-	Candidates     []CoverCandidate // best first; empty if nobody is free
+	Candidates     []CoverCandidate // best first, empty if nobody free
 }
 
-// CoverDuty is a lesson a teacher has been asked to cover.
+// CoverDuty is a class someone has to cover
 type CoverDuty struct {
 	Date       string
 	PeriodNo   int
@@ -44,4 +43,20 @@ type CoverDuty struct {
 	Class      string
 	Subject    string
 	AbsentName string
+}
+
+// ClassSubject: who teaches a subject in a class and how many periods a week
+type ClassSubject struct {
+	Subject     string
+	TeacherID   int // 0 = not picked
+	TeacherName string
+	Periods     int
+}
+
+// TeacherSlot is one period in a teacher's own routine
+type TeacherSlot struct {
+	Day      string
+	PeriodNo int
+	Class    string
+	Subject  string
 }

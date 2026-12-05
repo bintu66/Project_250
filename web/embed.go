@@ -1,6 +1,5 @@
-// Package web bundles the HTML templates and static files into the compiled
-// binary. The app then works no matter which folder it is started from, and a
-// serverless host (Vercel) needs no extra files next to the binary.
+// Package web puts templates and static files inside the binary,
+// so it runs from any folder (and on vercel)
 package web
 
 import "embed"

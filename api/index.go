@@ -1,6 +1,5 @@
-// Package handler is the Vercel entry point. Vercel runs Go as serverless
-// functions: instead of a long-running server it calls Handler for each request.
-// vercel.json sends every path here, and the same router as main.go serves it.
+// Package handler is for vercel. vercel calls Handler for every request
+// (no long running server). vercel.json sends all urls here.
 package handler
 
 import (
@@ -17,8 +16,7 @@ var (
 	setupErr error
 )
 
-// Handler is called by Vercel for every request. The app (database pool,
-// templates, migrations) is set up once per warm instance and then reused.
+// app is made once per warm instance and then reused
 func Handler(w http.ResponseWriter, r *http.Request) {
 	once.Do(func() {
 		instance, setupErr = app.New()

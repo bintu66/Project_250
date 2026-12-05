@@ -1,0 +1,5 @@
+.env
+*.db
+docs
+Dockerfile
+docker-compose.yml

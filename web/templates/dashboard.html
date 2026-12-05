@@ -1,109 +1,84 @@
 {{define "content"}}
 <div class="page-head">
-  <div>
-    <h2>School overview</h2>
-    <p>Today's attendance, students who need attention and why, and your duties.</p>
-  </div>
-  <div class="flex gap-2">
+  <div><h2>Hello, {{if .User.DisplayName}}{{.User.DisplayName}}{{else}}{{.User.Username}}{{end}}</h2><p>{{.User.RoleLabel}}</p></div>
+  <div class="row">
+    {{if .MyClass}}<a href="/attendance?class={{.MyClass}}" class="btn btn-primary">Attendance of class {{.MyClass}}</a>
+    {{else}}<a href="/attendance" class="btn btn-primary">Take attendance</a>{{end}}
+    <a href="/homework?give=1#add-homework" class="btn">Give homework</a>
     <a href="/marks" class="btn">Enter marks</a>
-    <a href="/attendance" class="btn btn-primary">Take attendance</a>
   </div>
 </div>
 
+{{if .OpenAsks}}
+<div class="alert alert-info">{{.OpenAsks}} {{if eq .OpenAsks 1}}student asks{{else}}students ask{{end}} to be marked present. <a class="btn-link" href="/attendance/requests">Answer</a></div>
+{{end}}
+
+{{if .PasswordRequests}}
+<div class="alert alert-info">{{.PasswordRequests}} {{if eq .PasswordRequests 1}}person forgot their password{{else}}people forgot their password{{end}}. <a class="btn-link" href="/settings">Set a new one</a></div>
+{{end}}
+
 <section class="card stats">
-  <div class="stat"><p class="k">Students</p><p class="v">{{.StudentCount}}</p><p class="s">enrolled</p></div>
-  <div class="stat"><p class="k">Teachers</p><p class="v">{{.TeacherCount}}</p><p class="s">on staff</p></div>
+  <div class="stat"><p class="k">Students</p><p class="v">{{.StudentCount}}</p><p class="s"><a class="btn-link" href="/students">see list</a></p></div>
+  <div class="stat"><p class="k">Teachers</p><p class="v">{{.TeacherCount}}</p><p class="s"><a class="btn-link" href="/teachers">see list</a></p></div>
   <div class="stat">
-    <p class="k">Today's attendance</p>
+    <p class="k">Attendance today</p>
     <p class="v">{{if .HasToday}}{{pct .TodayRate}}%{{else}}–{{end}}</p>
     <p class="s">{{if .HasToday}}{{.TodayMarked}} students marked{{else}}not taken yet{{end}}</p>
   </div>
+  {{if .User.IsAdmin}}
   <div class="stat">
-    <p class="k">Need attention</p>
-    <p class="v {{if .Critical}}text-bad{{else}}text-ok{{end}}">{{.Critical}} critical</p>
-    <p class="s">{{.Warning}} more in warning</p>
+    <p class="k">Leave requests</p>
+    <p class="v">{{.PendingLeave}}</p>
+    <p class="s">{{if .PendingLeave}}<a class="btn-link" href="/leaves">waiting for you</a>{{else}}nothing pending{{end}}</p>
   </div>
+  {{else if .MyClass}}
+  <div class="stat">
+    <p class="k">My class {{.MyClass}} today</p>
+    <p class="v">{{if .MyClassMarked}}{{.MyClassCame}}/{{.MyClassSize}}{{else}}–{{end}}</p>
+    <p class="s">{{if .MyClassMarked}}students came{{else}}<a class="btn-link" href="/attendance?class={{.MyClass}}">take attendance</a>{{end}}</p>
+  </div>
+  {{end}}
 </section>
 
-{{if .CoverDuties}}
-<section class="card">
-  <div class="card-head"><div><h3>Your cover duties today</h3><p>Lessons you are teaching for an absent colleague.</p></div></div>
-  <div class="table-wrap"><table class="table">
-    <thead><tr><th>Period</th><th>Class</th><th>Subject</th><th>Covering for</th></tr></thead>
-    <tbody>{{range .CoverDuties}}
-      <tr><td class="strong">P{{.PeriodNo}} · {{.PeriodTime}}</td><td>Class {{.Class}}</td><td>{{.Subject}}</td><td>{{.AbsentName}}</td></tr>
-    {{end}}</tbody>
-  </table></div>
-</section>
+{{if .User.TeacherID}}
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h3>My classes today</h3><a class="btn-link text-sm" href="/timetable">My routine</a></div>
+    <div class="table-wrap"><table class="table">
+      <tbody>{{range .MyToday}}
+        <tr><td class="strong">Period {{.PeriodNo}}</td><td class="text-muted">{{periodTime .PeriodNo}}</td><td>Class {{.Class}}</td><td>{{.Subject}}</td></tr>
+      {{else}}<tr><td class="empty">{{if .IsSchoolDay}}No classes today.{{else}}No school today.{{end}}</td></tr>{{end}}</tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h3>Cover classes today</h3></div>
+    <div class="table-wrap"><table class="table">
+      <tbody>{{range .CoverDuties}}
+        <tr><td class="strong">Period {{.PeriodNo}}</td><td>Class {{.Class}} · {{.Subject}}</td><td class="text-muted">instead of {{.AbsentName}}</td></tr>
+      {{else}}<tr><td class="empty">Nothing to cover today.</td></tr>{{end}}</tbody>
+    </table></div>
+  </section>
+</div>
 {{end}}
 
-{{if .Alerts}}
-<section class="card" style="border-color: var(--bad)">
-  <div class="card-head">
-    <div><h3 class="text-bad">Absence alerts</h3><p>Absent {{.AlertStreak}} or more school days in a row. Consider calling the parent.</p></div>
-  </div>
-  <div class="card-body grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-    {{range .Alerts}}
-    <div class="flex items-center justify-between gap-3 p-3 rounded-md" style="background: var(--surface-2); border: 1px solid var(--border)">
-      <div class="text-xs">
-        <p class="text-strong font-medium">{{.Name}} <span class="text-muted">({{.RollNo}})</span></p>
-        <p class="text-muted">Class {{.Class}}-{{.Section}} · {{if .ParentPhone}}<a class="btn-link" href="tel:{{.ParentPhone}}">{{.ParentPhone}}</a>{{else}}no phone{{end}}</p>
-      </div>
-      <span class="badge badge-bad">{{.Streak}} days</span>
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h3>Attendance, last 14 days</h3></div>
+    <div class="card-body">
+      {{if .TrendLabels}}
+      <canvas id="attendanceTrendChart" data-labels="{{json .TrendLabels}}" data-rates="{{json .TrendRates}}" aria-label="Attendance of the last 14 days"></canvas>
+      <script src="/static/js/charts.js" defer></script>
+      {{else}}<p class="text-muted text-sm">No attendance taken yet.</p>{{end}}
     </div>
-    {{end}}
-  </div>
-</section>
-{{end}}
+  </section>
 
-{{if .TrendLabels}}
-<section class="card">
-  <div class="card-head"><div><h3>Attendance, last 14 days</h3><p>Share of marked students who were present or late (excused days are left out).</p></div></div>
-  <div class="card-body">
-    <canvas id="attendanceTrendChart" data-labels="{{json .TrendLabels}}" data-rates="{{json .TrendRates}}" aria-label="Attendance trend chart"></canvas>
-  </div>
-  <script src="/static/js/charts.js" defer></script>
-</section>
-{{end}}
-
-<section class="card">
-  <div class="card-head">
-    <div>
-      <h3>Student risk monitor</h3>
-      <p>Score = 40% attendance (last {{.RiskWindow}} days) + 40% exam marks + 20% homework handed in. Each row says <em>why</em>, so you know what to act on.</p>
-    </div>
-    <div class="flex flex-wrap gap-2 text-xs">
-      <span class="badge badge-ok">75+ Good</span><span class="badge badge-warn">50–74 Warning</span><span class="badge badge-bad">&lt;50 Critical</span>
-    </div>
-  </div>
-  <div class="table-wrap"><table class="table">
-    <thead><tr>
-      <th>Student</th><th>Class</th><th class="num">Attendance</th><th class="num">Marks</th><th class="num">Homework</th>
-      <th class="num">Score</th><th>Status and reasons</th><th></th>
-    </tr></thead>
-    <tbody>
-    {{range .Report}}{{$r := .Risk}}
-      <tr>
-        <td><span class="strong">{{.Student.Name}}</span><br><span class="mono">{{.Student.RollNo}}</span></td>
-        <td>{{.Student.Class}}-{{.Student.Section}}</td>
-        <td class="num">
-          {{if $r.HasAttendance}}<span class="{{if lt $r.Attendance 75.0}}text-bad{{end}}">{{pct $r.Attendance}}%</span>
-            {{if $r.HasTrend}}<br><span class="{{if lt $r.Trend -9.9}}text-bad{{else if gt $r.Trend 0.0}}text-ok{{else}}text-muted{{end}}" title="Change vs the previous {{$.RiskWindow}} days">{{if gt $r.Trend 0.0}}▲ +{{pct $r.Trend}}{{else if lt $r.Trend 0.0}}▼ {{pct $r.Trend}}{{else}}= 0.0{{end}}</span>{{end}}
-          {{else}}<span class="text-muted">–</span>{{end}}
-        </td>
-        <td class="num">{{if $r.HasMarks}}<span class="{{if lt $r.Marks 40.0}}text-bad{{end}}">{{pct $r.Marks}}%</span>{{else}}<span class="text-muted">–</span>{{end}}</td>
-        <td class="num">{{if $r.HasHomework}}{{pct $r.Homework}}%{{else}}<span class="text-muted">–</span>{{end}}</td>
-        <td class="num strong">{{if eq $r.Level "No data"}}–{{else}}{{pct $r.Score}}{{end}}</td>
-        <td style="min-width: 16rem">
-          <span class="badge {{if eq $r.Level "Good"}}badge-ok{{else if eq $r.Level "Warning"}}badge-warn{{else if eq $r.Level "Critical"}}badge-bad{{else}}badge-muted{{end}}">{{$r.Level}}</span>
-          <ul class="reasons">{{range $r.Reasons}}<li>{{.}}</li>{{end}}</ul>
-        </td>
-        <td class="num"><a class="btn-link" href="/report-card?student_id={{.Student.ID}}">Report</a></td>
-      </tr>
-    {{else}}
-      <tr><td colspan="8" class="empty">No students yet. Add students first and the risk monitor fills in automatically.</td></tr>
-    {{end}}
-    </tbody>
-  </table></div>
-</section>
+  <section class="card">
+    <div class="card-head"><h3>Latest notices</h3><a class="btn-link text-sm" href="/notices">See notices</a></div>
+    <div class="table-wrap"><table class="table">
+      <tbody>{{range .Notices}}
+        <tr><td><span class="strong">{{.Title}}</span><br><span class="text-muted">{{if eq .Class "All"}}Everyone{{else}}Class {{.Class}}{{end}} · {{slice .CreatedAt 0 10}}</span></td></tr>
+      {{else}}<tr><td class="empty">No notices.</td></tr>{{end}}</tbody>
+    </table></div>
+  </section>
+</div>
 {{end}}

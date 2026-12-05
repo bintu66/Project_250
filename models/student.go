@@ -1,13 +1,23 @@
 package models
 
-// Student is one enrolled student.
+import "strconv"
+
 type Student struct {
 	ID           int
-	RollNo       string
+	RollNo       int
 	Name         string
 	Class        string
 	Section      string
 	ParentPhone  string
-	HasFace      bool // camera demo signature enrolled
-	HasBiometric bool // biometric demo credential enrolled
+	Gender       string
+	GuardianName string
+	Address      string
+	BirthDate    string // "" if not known
+	BloodGroup   string
+	HasFace      bool // has face saved (camera demo)
+	HasBiometric bool // has fingerprint saved (demo)
 }
+
+// StudentUsername is the login id we give a student, like s1023.
+// made from the id so it never clashes
+func StudentUsername(id int) string { return "s" + strconv.Itoa(1000+id) }

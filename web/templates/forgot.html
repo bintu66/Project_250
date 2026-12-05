@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Forgot password · {{.SchoolName}}</title>
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem('schoolos-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<main class="plain-page">
+  <div class="auth-form">
+    <h1>Forgot password</h1>
+    {{if .Sent}}
+    <div class="alert alert-ok" role="status">Request sent.</div>
+    <p>If <b>{{.Username}}</b> has an account, the head teacher will see your request, set a new password and tell you.
+      To get it faster, call the school office: <b>{{.SchoolPhone}}</b>.</p>
+    {{else}}
+    <p class="text-muted">Type your user ID or phone number. The head teacher gets your request and gives you a new password.</p>
+    {{if .FlashError}}<div class="alert alert-bad" role="alert">{{.FlashError}}</div>{{end}}
+    <form method="POST" action="/forgot" class="stack">
+      <div>
+        <label class="label" for="username">User ID or phone number</label>
+        <input class="input input-lg" id="username" name="username" value="{{.Username}}" required maxlength="50" autocomplete="username" autocapitalize="none" autofocus>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg w-full">Send request</button>
+    </form>
+    {{end}}
+    <a class="back-link" href="/login">Back to log in</a>
+  </div>
+</main>
+</body>
+</html>

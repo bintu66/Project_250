@@ -3,56 +3,88 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign in · {{.AppName}}</title>
+  <title>Log in · {{.SchoolName}}</title>
   <script>
-    try { document.documentElement.dataset.theme = localStorage.getItem('schoolos-theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
+    try { document.documentElement.dataset.theme = localStorage.getItem('schoolos-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
   </script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
-<body class="min-h-screen flex items-center justify-center p-4 antialiased" style="background: var(--surface-2); color: var(--text); font-family: Inter, sans-serif">
-  <main class="w-full max-w-sm space-y-4">
-    <div class="card card-body space-y-5">
-      <div>
-        <h1 class="text-xl font-semibold text-strong">{{.AppName}}</h1>
-        <p class="text-sm text-muted mt-1">Sign in with the account your school gave you.</p>
-      </div>
+<body>
+<main class="auth">
+  <section class="auth-side">
+    {{template "school-mark" .}}
+    <p class="auth-lead">Attendance, results, homework, leave and routines for the head teacher, teachers and students.</p>
+
+    <h2 class="auth-title">Notices</h2>
+    <ul class="notice-list">
+      {{range .Notices}}
+      <li><a href="/parent/{{.ShareToken}}"><span>{{.Title}}</span><span class="text-muted text-xs">{{slice .CreatedAt 0 10}}</span></a></li>
+      {{else}}
+      <li class="text-muted text-sm">No notices right now.</li>
+      {{end}}
+    </ul>
+
+    <p class="auth-help">Need help? Call the school office · {{.SchoolPhone}}</p>
+  </section>
+
+  <section class="auth-main">
+    <div class="auth-form">
+      <div class="phone-only">{{template "school-mark" .}}</div>
+      <h1>Log in</h1>
+      <p class="text-muted">One login for the head teacher, teachers and students.</p>
 
       {{if .Flash}}<div class="alert alert-ok" role="status">{{.Flash}}</div>{{end}}
       {{if .FlashError}}<div class="alert alert-bad" role="alert">{{.FlashError}}</div>{{end}}
 
-      <form method="POST" action="/login" class="space-y-4">
+      <form method="POST" action="/login" class="stack" id="login-form">
         <div>
-          <label class="label" for="username">Username</label>
-          <input class="input" id="username" name="username" value="{{.Username}}" required maxlength="50" autocomplete="username" autofocus>
+          <label class="label" for="username">User ID or phone number</label>
+          <input class="input input-lg" id="username" name="username" value="{{.Username}}" required maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
         </div>
         <div>
           <label class="label" for="password">Password</label>
-          <input class="input" id="password" name="password" type="password" required autocomplete="current-password">
+          <input class="input input-lg" id="password" name="password" type="password" required autocomplete="current-password">
         </div>
-        <button type="submit" class="btn btn-primary w-full">Sign in</button>
+        <div class="row" style="justify-content: space-between">
+          <label class="check"><input type="checkbox" name="remember" value="1"> Remember me</label>
+          <a class="btn-link text-sm" href="/forgot">Forgot password?</a>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg w-full">Log in</button>
       </form>
-    </div>
 
-    {{if .DemoMode}}
-    <div class="card card-body space-y-3">
-      <p class="text-xs text-muted">Demo accounts: click one to fill the form.</p>
-      <div class="grid grid-cols-2 gap-2">
-        <button type="button" class="btn" data-user="admin" data-pass="admin123">Admin</button>
-        <button type="button" class="btn" data-user="teacher" data-pass="teacher123">Teacher (Kamal)</button>
-        <button type="button" class="btn" data-user="student" data-pass="student123">Student (Ayesha)</button>
-        <button type="button" class="btn" data-user="rafiq" data-pass="student123">Student at risk (Rafiq)</button>
+      {{if .DemoAccounts}}
+      <div class="demo-list">
+        <p class="demo-head">Demo accounts <span class="text-muted">· click one to log in</span></p>
+        {{range .DemoAccounts}}
+        <button type="button" class="demo-row" data-user="{{.Username}}" data-pass="{{.Password}}">
+          <span class="demo-role">{{.Role}}</span>
+          <span class="demo-name">{{.Name}}<span class="text-muted"> · {{.Detail}}</span></span>
+          <code>{{.Username}}</code>
+        </button>
+        {{end}}
+        <p class="text-muted text-xs">Passwords: head123 for the head teacher, teacher123 for teachers, student123 for students.
+          Every teacher logs in with their first name, every student with their ID (s1001, s1002 ...).</p>
       </div>
+      <script>
+        // a demo row fills the form and logs in
+        document.querySelectorAll('.demo-row').forEach((b) => b.addEventListener('click', () => {
+          document.getElementById('username').value = b.dataset.user;
+          document.getElementById('password').value = b.dataset.pass;
+          document.getElementById('login-form').requestSubmit();
+        }));
+      </script>
+      {{end}}
     </div>
-    <script>
-      document.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => {
-        document.getElementById('username').value = b.dataset.user;
-        document.getElementById('password').value = b.dataset.pass;
-        document.getElementById('password').focus();
-      }));
-    </script>
-    {{end}}
-  </main>
+  </section>
+</main>
 </body>
 </html>
+
+{{define "school-mark"}}
+<div class="school-mark">
+  <span class="school-logo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 1.6 4 2.4 6 2.4s4-.8 6-2.4v-5"/><path d="M22 9v5"/></svg>
+  </span>
+  <div><b>{{.SchoolName}}</b><span class="text-muted text-sm">School monitor system</span></div>
+</div>
+{{end}}

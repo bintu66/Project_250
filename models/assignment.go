@@ -1,6 +1,6 @@
 package models
 
-// Assignment is a homework task for a whole class.
+// Assignment is homework for a whole class
 type Assignment struct {
 	ID          int
 	Title       string
@@ -12,12 +12,12 @@ type Assignment struct {
 	Submitted   int // submitted or graded
 	Graded      int
 
-	// Set only when a student views the list: their own status.
+	// only filled for the student view
 	MyStatus string // "", "submitted" or "graded"
 	MyGrade  string
 }
 
-// Pending is how many students in the class have not submitted.
+// Pending = students who did not submit yet
 func (a Assignment) Pending() int {
 	if a.ClassSize < a.Submitted {
 		return 0
@@ -25,11 +25,11 @@ func (a Assignment) Pending() int {
 	return a.ClassSize - a.Submitted
 }
 
-// Submission is one student's answer to an assignment (Status "" = not submitted).
+// Submission is the answer of one student (Status "" = not given)
 type Submission struct {
 	StudentID   int
 	StudentName string
-	RollNo      string
+	RollNo      int
 	Text        string
 	Status      string
 	Grade       string

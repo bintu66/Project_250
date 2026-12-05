@@ -1,66 +1,133 @@
 {{define "content"}}
-<div class="page-head"><div><h2>Settings</h2><p>Change your password{{if .User.IsAdmin}} and manage who can sign in{{end}}.</p></div></div>
+<div class="page-head"><h2>Settings</h2></div>
 
 <section class="card">
-  <div class="card-head"><div><h3>Change password</h3><p>Changing it signs you out on every other device.</p></div></div>
+  <div class="card-head"><div><h3>Change my password</h3><p>You will be logged out on your other devices.</p></div></div>
   <form method="POST" action="/settings/password" class="card-body form-grid">
     <div><label class="label" for="cur">Current password</label><input class="input" type="password" id="cur" name="current_password" required autocomplete="current-password"></div>
-    <div><label class="label" for="new">New password</label><input class="input" type="password" id="new" name="new_password" required minlength="8" maxlength="72" autocomplete="new-password"></div>
-    <div><label class="label" for="confirm">Repeat new password</label><input class="input" type="password" id="confirm" name="confirm_password" required minlength="8" maxlength="72" autocomplete="new-password"></div>
+    <div><label class="label" for="new">New password</label><input class="input" type="password" id="new" name="new_password" required minlength="6" maxlength="72" autocomplete="new-password"></div>
+    <div><label class="label" for="confirm">New password again</label><input class="input" type="password" id="confirm" name="confirm_password" required minlength="6" maxlength="72" autocomplete="new-password"></div>
     <div><button type="submit" class="btn btn-primary w-full">Change password</button></div>
   </form>
 </section>
 
 {{if .User.IsAdmin}}
+{{if .Requests}}
 <section class="card">
-  <div class="card-head"><div><h3>Create an account</h3><p>Student and teacher accounts must be linked to their record: that link decides what they can see.</p></div></div>
-  <form method="POST" action="/settings/users/create" class="card-body form-grid">
-    <div><label class="label" for="u-name">Username</label><input class="input" id="u-name" name="username" required maxlength="50" autocomplete="off"></div>
-    <div><label class="label" for="u-pass">Password</label><input class="input" type="password" id="u-pass" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></div>
-    <div><label class="label" for="u-role">Role</label>
-      <select class="input" id="u-role" name="role"><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Admin</option></select></div>
-    <div data-for-role="student"><label class="label" for="u-student">Student</label>
-      <select class="input" id="u-student" name="student_id"><option value="">Choose…</option>{{range .Students}}<option value="{{.ID}}">{{.Name}} ({{.RollNo}})</option>{{end}}</select></div>
-    <div data-for-role="teacher"><label class="label" for="u-teacher">Teacher</label>
-      <select class="input" id="u-teacher" name="teacher_id"><option value="">Choose…</option>{{range .Teachers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>
-    <div><button type="submit" class="btn btn-primary w-full">Create account</button></div>
-  </form>
-</section>
-<script>
-  // Show only the "linked record" box that matches the chosen role.
-  const roleSelect = document.getElementById('u-role');
-  const syncRole = () => document.querySelectorAll('[data-for-role]').forEach((el) => {
-    el.hidden = el.dataset.forRole !== roleSelect.value;
-  });
-  roleSelect.addEventListener('change', syncRole);
-  syncRole();
-</script>
-
-<section class="card">
-  <div class="card-head"><h3>Accounts</h3></div>
+  <div class="card-head"><div><h3>Forgot password requests</h3><p>Set a new password and tell the person (in class or by phone).</p></div></div>
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Username</th><th>Role</th><th>Belongs to</th><th class="num"></th></tr></thead>
     <tbody>
-    {{range .Accounts}}
+    {{range .Requests}}
       <tr>
-        <td class="strong">{{.Username}}{{if eq .ID $.User.ID}} <span class="badge badge-info">you</span>{{end}}</td>
-        <td><span class="badge {{if .IsAdmin}}badge-bad{{else if .IsTeacher}}badge-info{{else}}badge-muted{{end}}">{{.Role}}</span></td>
-        <td>{{if .DisplayName}}{{.DisplayName}}{{else}}<span class="text-muted">–</span>{{end}}</td>
-        <td class="num">{{if ne .ID $.User.ID}}
-          <form method="POST" action="/settings/users/delete" data-confirm="Delete account {{.Username}}?">
-            <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn btn-sm btn-danger">Delete</button>
-          </form>{{end}}
+        <td class="strong">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Username}}{{end}}<br><span class="text-muted">{{.RoleLabel}} · {{.Username}}</span></td>
+        <td class="num">
+          <form method="POST" action="/settings/users/password" class="row" style="justify-content: flex-end">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <input class="input input-sm" style="width: 160px" type="text" name="password" required minlength="6" maxlength="72" autocomplete="off" aria-label="New password for {{.Username}}">
+            <button type="submit" class="btn btn-sm btn-primary">Set password</button>
+          </form>
         </td>
       </tr>
     {{end}}
     </tbody>
   </table></div>
 </section>
+{{end}}
+
+<details class="card add-box">
+  <summary class="card-head"><h3>+ Make a login</h3></summary>
+  <form method="POST" action="/settings/users/create" class="card-body form-grid">
+    <div><label class="label" for="u-role">For a</label>
+      <select class="input" id="u-role" name="role"><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Admin (head teacher, office)</option></select></div>
+    <div data-for-role="student"><label class="label" for="u-student">Student</label>
+      <select class="input" id="u-student" name="student_id"><option value="">Choose</option>
+        {{$prev := ""}}{{range .Students}}{{if ne .Class $prev}}{{if $prev}}</optgroup>{{end}}<optgroup label="Class {{.Class}}">{{$prev = .Class}}{{end}}
+        <option value="{{.ID}}">{{.RollNo}}. {{.Name}}</option>{{end}}{{if $prev}}</optgroup>{{end}}
+      </select></div>
+    <div data-for-role="teacher admin"><label class="label" for="u-teacher">Teacher</label>
+      <select class="input" id="u-teacher" name="teacher_id"><option value="">Choose</option>{{range .Teachers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select>
+      <p class="hint" data-for-role="admin">Only if this admin is also a teacher.</p></div>
+    <div><label class="label" for="u-name">User ID</label><input class="input" id="u-name" name="username" required maxlength="50" autocomplete="off"></div>
+    <div><label class="label" for="u-pass">Password</label><input class="input" type="text" id="u-pass" name="password" required minlength="6" maxlength="72" autocomplete="off"></div>
+    <div><button type="submit" class="btn btn-primary w-full">Make login</button></div>
+  </form>
+  <p class="card-foot">When you add a student or teacher you can make the login there too.</p>
+</details>
+<script>
+  // show only the boxes that fit the role
+  const roleSelect = document.getElementById('u-role');
+  const syncRole = () => document.querySelectorAll('[data-for-role]').forEach((el) => {
+    el.hidden = !el.dataset.forRole.split(' ').includes(roleSelect.value);
+  });
+  roleSelect.addEventListener('change', syncRole);
+  syncRole();
+</script>
+
+<section class="card">
+  <div class="card-head">
+    <nav class="tabs" aria-label="Logins">
+      <a href="/settings?role=teacher" class="{{if and (eq .Role "teacher") (not .Search)}}on{{end}}">Teachers</a>
+      <a href="/settings?role=student" class="{{if and (eq .Role "student") (not .Search)}}on{{end}}">Students</a>
+      <a href="/settings?role=admin" class="{{if and (eq .Role "admin") (not .Search)}}on{{end}}">Admins</a>
+    </nav>
+    <form method="GET" action="/settings" class="row">
+      <input type="hidden" name="role" value="{{.Role}}">{{if .Class}}<input type="hidden" name="class" value="{{.Class}}">{{end}}
+      <input class="input input-sm" style="width: 200px" type="search" name="q" value="{{.Search}}" placeholder="Find user ID or name" aria-label="Find a login by user ID or name" autocomplete="off">
+      <button type="submit" class="btn btn-sm">Find</button>
+      {{if .Search}}<a class="btn btn-sm" href="/settings?role={{.Role}}{{if .Class}}&class={{.Class}}{{end}}">Clear</a>{{end}}
+    </form>
+  </div>
+  {{if and (eq .Role "student") (not .Search)}}
+  <div class="card-head">
+    <nav class="tabs" aria-label="Class">
+      <span class="tabs-label">Class</span>
+      {{range .Classes}}<a href="/settings?role=student&class={{.}}" class="{{if eq . $.Class}}on{{end}}">{{.}}</a>{{end}}
+    </nav>
+  </div>
+  {{end}}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>User ID</th><th>Role</th><th>Person</th><th class="num"></th></tr></thead>
+    <tbody>
+    {{range .Accounts}}
+      <tr>
+        <td class="strong">{{.Username}}{{if eq .ID $.User.ID}} <span class="badge badge-info">you</span>{{end}}</td>
+        <td>{{.RoleLabel}}</td>
+        <td>{{if .DisplayName}}{{.DisplayName}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td class="num">
+          {{if ne .ID $.User.ID}}
+          <details class="inline-edit">
+            <summary class="btn btn-sm">Manage</summary>
+            <form method="POST" action="/settings/users/password" class="inline-edit-body">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <label class="label">New password<input class="input" type="text" name="password" required minlength="6" maxlength="72" autocomplete="off"></label>
+              <button type="submit" class="btn btn-primary">Save password</button>
+            </form>
+            {{if .TeacherID}}
+            <form method="POST" action="/settings/users/role" class="inline-edit-del">
+              <input type="hidden" name="id" value="{{.ID}}">
+              {{if .IsAdmin}}<input type="hidden" name="role" value="teacher"><button type="submit" class="btn btn-sm">Remove admin rights</button>
+              {{else}}<input type="hidden" name="role" value="admin"><button type="submit" class="btn btn-sm">Make admin</button>{{end}}
+            </form>
+            {{end}}
+            <form method="POST" action="/settings/users/delete" class="inline-edit-del" data-confirm="Delete the login {{.Username}}? The person stays, only the login is removed.">
+              <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn btn-sm btn-danger">Delete login</button>
+            </form>
+          </details>
+          {{end}}
+        </td>
+      </tr>
+    {{else}}
+      <tr><td colspan="4" class="empty">No logins here.</td></tr>
+    {{end}}
+    </tbody>
+  </table></div>
+</section>
 
 {{if .DemoMode}}
-<section class="card" style="border-color: var(--warn)">
-  <div class="card-head"><div><h3 class="text-warn">Reset demo data</h3><p>Deletes EVERYTHING and reloads fresh demo data dated around today. Useful right before a presentation.</p></div>
-    <form method="POST" action="/settings/demo-reset" data-confirm="Delete all data and reload the demo school?">
+<section class="card">
+  <div class="card-head">
+    <div><h3 class="text-warn">Reset demo data</h3><p>Deletes everything and loads the demo school again, with dates around today. Handy before a presentation.</p></div>
+    <form method="POST" action="/settings/demo-reset" data-confirm="Delete all data and load the demo school again?">
       <button type="submit" class="btn btn-danger">Reset demo data</button>
     </form>
   </div>

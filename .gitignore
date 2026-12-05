@@ -1,0 +1,17 @@
+.env
+/docs/
+
+# Old SQLite files and test databases (the app now uses PostgreSQL)
+*.db
+
+# Build output
+/schoolos
+/tmp/
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+
+# Vercel local state
+.vercel

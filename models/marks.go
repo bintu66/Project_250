@@ -1,22 +1,37 @@
 package models
 
-// Exam types that marks can be recorded for.
-var ExamTypes = []string{"quiz", "midterm", "final"}
+import "slices"
 
-// IsValidExamType reports whether s is a known exam type.
-func IsValidExamType(s string) bool {
-	for _, e := range ExamTypes {
-		if e == s {
-			return true
-		}
+// exams of the year: a few class tests, half-yearly in june, final in december
+var ExamTypes = []string{"class_test", "half_yearly", "final"}
+
+func IsValidExamType(s string) bool { return slices.Contains(ExamTypes, s) }
+
+// ExamName for showing on pages
+func ExamName(e string) string {
+	switch e {
+	case "class_test":
+		return "Class test"
+	case "half_yearly":
+		return "Half-yearly"
+	case "final":
+		return "Final"
 	}
-	return false
+	return e
 }
 
-// MarkEntryRow is one student's line on the marks entry sheet.
+// ExamMax is the usual full marks (class test is small)
+func ExamMax(e string) float64 {
+	if e == "class_test" {
+		return 20
+	}
+	return 100
+}
+
+// MarkEntryRow is one line of the marks sheet
 type MarkEntryRow struct {
 	StudentID int
-	RollNo    string
+	RollNo    int
 	Name      string
 	Section   string
 	HasScore  bool
@@ -25,7 +40,7 @@ type MarkEntryRow struct {
 	Grade     string
 }
 
-// SubjectResult is one subject on a report card.
+// SubjectResult is one subject on the report card
 type SubjectResult struct {
 	Subject  string
 	Score    float64
@@ -36,7 +51,7 @@ type SubjectResult struct {
 	Passed   bool
 }
 
-// ReportCard is everything printed on one student's report card.
+// ReportCard has everything printed on it
 type ReportCard struct {
 	Student        Student
 	ExamType       string

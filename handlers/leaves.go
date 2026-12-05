@@ -12,7 +12,7 @@ import (
 	"school-monitor/models"
 )
 
-// LeavesPage lists the leave requests the user may see, with the apply form.
+// LeavesPage: the leave requests this user can see + the apply form
 func (s *Server) LeavesPage(w http.ResponseWriter, r *http.Request) {
 	user := middleware.CurrentUser(r)
 	leaves, err := db.ListLeaves(user)
@@ -21,7 +21,7 @@ func (s *Server) LeavesPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// For approved teacher leaves, show how many lessons need cover.
+	// approved teacher leave: how many classes need cover
 	for i, l := range leaves {
 		if l.IsTeacherLeave() && l.Status == "approved" {
 			if leaves[i].LessonsToCover, err = db.LessonsOnDays(l.TeacherID, s.leaveDays(l)); err != nil {
@@ -32,8 +32,8 @@ func (s *Server) LeavesPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := map[string]any{"Leaves": leaves, "MaxDays": s.Cfg.MaxLeaveDays}
-	if user.IsAdmin() { // only admins file leave on someone else's behalf
-		students, err := db.ListStudents("")
+	if user.IsAdmin() { // only admin applies for somebody else
+		students, err := db.ListStudents("", "")
 		if err != nil {
 			s.serverError(w, r, err)
 			return
@@ -48,15 +48,15 @@ func (s *Server) LeavesPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "leaves.html", "Leave Requests", data)
 }
 
-// leaveDays returns the school days a leave covers.
+// leaveDays = school days inside the leave
 func (s *Server) leaveDays(l models.Leave) []time.Time {
 	start, _ := parseDate(l.StartDate)
 	end, _ := parseDate(l.EndDate)
 	return s.schoolDaysBetween(start, end, s.Cfg.MaxLeaveDays)
 }
 
-// LeaveApply files a leave request. Students and teachers always apply for
-// THEMSELVES (taken from their account); only an admin may choose the person.
+// LeaveApply: students and teachers always apply for THEMSELVES (from the login),
+// only admin can pick the person
 func (s *Server) LeaveApply(w http.ResponseWriter, r *http.Request) {
 	user := middleware.CurrentUser(r)
 	reason, okR := text(r, "reason", 500)
@@ -98,9 +98,8 @@ func (s *Server) LeaveApply(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, "/leaves", "Leave request submitted.")
 }
 
-// LeaveReview approves or rejects a pending request (staff).
-// Teachers may review student leaves only; teacher leaves need an admin,
-// and nobody reviews their own request.
+// LeaveReview approves or rejects a request (head teacher / admin only).
+// nobody approves their own leave
 func (s *Server) LeaveReview(w http.ResponseWriter, r *http.Request) {
 	user := middleware.CurrentUser(r)
 	id, ok := positiveInt(r.FormValue("id"))
@@ -117,7 +116,7 @@ func (s *Server) LeaveReview(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	if l.IsTeacherLeave() && !user.IsAdmin() || (l.TeacherID != 0 && l.TeacherID == user.TeacherID) {
+	if l.TeacherID != 0 && l.TeacherID == user.TeacherID {
 		s.Forbidden(w, r)
 		return
 	}
@@ -141,9 +140,9 @@ func (s *Server) LeaveReview(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, "/leaves", msg)
 }
 
-// ---------- Substitute (cover) planning: admin only ----------
+// ---------- cover (substitute) planning, admin only ----------
 
-// CoverPage lists the absent teacher's lessons with ranked substitutes.
+// CoverPage lists the classes of the absent teacher with who can take them
 func (s *Server) CoverPage(w http.ResponseWriter, r *http.Request) {
 	l, ok := s.approvedTeacherLeave(w, r, r.URL.Query().Get("id"))
 	if !ok {
@@ -163,9 +162,8 @@ func (s *Server) CoverPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "cover.html", "Arrange Cover", map[string]any{"Leave": l, "Plan": plan, "Covered": covered})
 }
 
-// CoverAssign gives a lesson to a substitute. The choice is re-checked against
-// a freshly calculated plan, so a stale page or a hand-made request cannot
-// double-book anyone.
+// CoverAssign gives a class to a substitute. we check again with a fresh plan,
+// so an old page or a fake request cant double book a teacher
 func (s *Server) CoverAssign(w http.ResponseWriter, r *http.Request) {
 	l, ok := s.approvedTeacherLeave(w, r, r.FormValue("leave_id"))
 	if !ok {
@@ -178,8 +176,8 @@ func (s *Server) CoverAssign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// "auto" fills uncovered lessons one at a time with the top-ranked
-	// candidate, re-planning after each one so workloads stay up to date.
+	// "auto" fills the classes one by one with the best teacher,
+	// and plans again after each one so the counts stay right
 	if r.FormValue("auto") == "1" {
 		assigned := 0
 		for {
@@ -243,7 +241,7 @@ func (s *Server) CoverAssign(w http.ResponseWriter, r *http.Request) {
 	redirectErr(w, r, back, "That lesson is not part of this leave.")
 }
 
-// CoverRemove cancels a cover assignment.
+// CoverRemove takes back a cover
 func (s *Server) CoverRemove(w http.ResponseWriter, r *http.Request) {
 	l, ok := s.approvedTeacherLeave(w, r, r.FormValue("leave_id"))
 	if !ok {
@@ -261,8 +259,8 @@ func (s *Server) CoverRemove(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, back, "Cover removed.")
 }
 
-// approvedTeacherLeave loads the leave named by idText and checks it is an
-// approved teacher leave; otherwise it writes the response and returns false.
+// approvedTeacherLeave loads the leave and checks it is an approved teacher leave.
+// if not it already wrote the response and gives false
 func (s *Server) approvedTeacherLeave(w http.ResponseWriter, r *http.Request, idText string) (models.Leave, bool) {
 	id, ok := positiveInt(idText)
 	if !ok {

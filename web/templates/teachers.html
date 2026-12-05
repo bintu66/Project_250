@@ -1,57 +1,89 @@
 {{define "content"}}
 <div class="page-head">
-  <div><h2>Teachers</h2><p>Teaching staff and the subject each one teaches. The timetable and cover planner use these subjects.</p></div>
+  <div><h2>Teachers</h2><p>{{len .Teachers}} teachers</p></div>
 </div>
 
 {{if .User.IsAdmin}}
-<section class="card">
-  <div class="card-head"><h3>Add a teacher</h3></div>
-  <form method="POST" action="/teachers/create" class="card-body form-grid">
-    <div><label class="label" for="t-name">Name *</label><input class="input" id="t-name" name="name" required maxlength="100"></div>
-    <div><label class="label" for="t-email">Email *</label><input class="input" id="t-email" type="email" name="email" required maxlength="100"></div>
-    <div><label class="label" for="t-subject">Subject *</label><input class="input" id="t-subject" name="subject" required maxlength="50" placeholder="e.g. Mathematics"></div>
-    <div><label class="label" for="t-phone">Phone</label><input class="input" id="t-phone" name="phone" maxlength="20" pattern="[0-9 +\-]{6,20}"></div>
-    <div><button type="submit" class="btn btn-primary w-full">Add teacher</button></div>
+<details class="card add-box" {{if not .Teachers}}open{{end}}>
+  <summary class="card-head"><h3>+ Add a teacher</h3></summary>
+  <form method="POST" action="/teachers/create" class="card-body stack" id="add-teacher">
+    <div class="form-grid">
+      <div class="span-2"><label class="label" for="t-name">Full name</label><input class="input" id="t-name" name="name" required maxlength="100" autocomplete="off"></div>
+      <div><label class="label" for="t-subject">Subject</label>
+        <select class="input" id="t-subject" name="subject">{{range .Subjects}}<option>{{.}}</option>{{end}}</select></div>
+      <div><label class="label" for="t-designation">Designation</label>
+        <select class="input" id="t-designation" name="designation">{{range .Designations}}<option {{if eq . "Assistant Teacher"}}selected{{end}}>{{.}}</option>{{end}}</select></div>
+      <div><label class="label" for="t-email">Email</label><input class="input" id="t-email" type="email" name="email" required maxlength="100"></div>
+      <div><label class="label" for="t-phone">Phone</label><input class="input" id="t-phone" name="phone" maxlength="20" pattern="[0-9 +\-]{6,20}" title="Digits, spaces, + and - only"></div>
+    </div>
+
+    <label class="check"><input type="checkbox" name="make_login" id="t-make-login" checked> Make a login for this teacher</label>
+    <div class="form-grid" id="t-login-fields">
+      <div><label class="label" for="t-username">User ID</label><input class="input" id="t-username" name="username" maxlength="50" autocomplete="off"></div>
+      <div><label class="label" for="t-password">Password</label><input class="input" id="t-password" name="password" type="text" minlength="6" maxlength="72" autocomplete="off">
+        <p class="hint">At least 6 characters. The teacher can change it later.</p></div>
+    </div>
+
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Add teacher</button></div>
   </form>
-</section>
+</details>
+<script>
+  // user id = first name (without Md. / Mst.), until the admin types one
+  (() => {
+    const f = document.getElementById('add-teacher');
+    const user = f.querySelector('#t-username');
+    user.addEventListener('input', () => { user.dataset.typed = '1'; });
+    f.querySelector('#t-name').addEventListener('input', (e) => {
+      const words = e.target.value.trim().split(/\s+/).filter((w) => !/^(md|mst|mohammad|muhammad|dr)\.?$/i.test(w));
+      if (!user.dataset.typed) user.value = (words[0] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    });
+    const box = f.querySelector('#t-make-login'), fields = f.querySelector('#t-login-fields');
+    const syncLogin = () => {
+      fields.hidden = !box.checked;
+      user.required = f.elements['password'].required = box.checked;
+    };
+    box.addEventListener('change', syncLogin);
+    syncLogin();
+  })();
+</script>
 {{end}}
 
 <section class="card">
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Name</th><th>Subject</th>{{if .User.IsStaff}}<th>Email</th><th>Phone</th>{{end}}{{if .User.IsAdmin}}<th class="num">Actions</th>{{end}}</tr></thead>
+    <thead><tr><th>Name</th><th>Subject</th><th>Class teacher</th>{{if .User.IsStaff}}<th>Contact</th><th></th>{{end}}{{if .User.IsAdmin}}<th class="num"></th>{{end}}</tr></thead>
     <tbody>
     {{range .Teachers}}
       <tr>
-        <td class="strong">{{.Name}}</td>
-        <td><span class="badge badge-muted">{{.Subject}}</span></td>
+        <td class="strong">{{.Name}}<br><span class="text-muted">{{.Designation}}</span></td>
+        <td>{{.Subject}}</td>
+        <td>{{with index $.ClassOf .ID}}Class {{.}}{{else}}<span class="text-muted">–</span>{{end}}</td>
         {{if $.User.IsStaff}}
-        <td class="mono">{{.Email}}</td>
-        <td>{{if .Phone}}{{.Phone}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if .Phone}}<a class="btn-link" href="tel:{{.Phone}}">{{.Phone}}</a><br>{{end}}<a class="btn-link text-xs" href="mailto:{{.Email}}">{{.Email}}</a></td>
+        <td><a class="btn btn-sm" href="/timetable?teacher={{.ID}}">Routine</a></td>
         {{end}}
         {{if $.User.IsAdmin}}
         <td class="num">
-          <div class="inline-flex items-start gap-1">
-            <details class="inline-edit text-left">
-              <summary class="btn btn-sm">Edit</summary>
-              <form method="POST" action="/teachers/update" class="inline-edit-body space-y-2">
-                <input type="hidden" name="id" value="{{.ID}}">
-                <label class="label">Name<input class="input" name="name" value="{{.Name}}" required maxlength="100"></label>
-                <label class="label">Email<input class="input" type="email" name="email" value="{{.Email}}" required maxlength="100"></label>
-                <label class="label">Subject<input class="input" name="subject" value="{{.Subject}}" required maxlength="50"></label>
-                <label class="label">Phone<input class="input" name="phone" value="{{.Phone}}" maxlength="20" pattern="[0-9 +\-]{6,20}"></label>
-                <button type="submit" class="btn btn-primary w-full">Save changes</button>
-              </form>
-            </details>
-            <form method="POST" action="/teachers/delete" data-confirm="Remove {{.Name}}? Their timetable periods become self-study.">
+          <details class="inline-edit">
+            <summary class="btn btn-sm">Edit</summary>
+            <form method="POST" action="/teachers/update" class="inline-edit-body">{{$t := .}}
               <input type="hidden" name="id" value="{{.ID}}">
-              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              <label class="label">Name<input class="input" name="name" value="{{.Name}}" required maxlength="100"></label>
+              <label class="label">Subject<select class="input" name="subject">{{range $.Subjects}}<option {{if eq . $t.Subject}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+              <label class="label">Designation<select class="input" name="designation">{{range $.Designations}}<option {{if eq . $t.Designation}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+              <label class="label">Email<input class="input" type="email" name="email" value="{{.Email}}" required maxlength="100"></label>
+              <label class="label">Phone<input class="input" name="phone" value="{{.Phone}}" maxlength="20" pattern="[0-9 +\-]{6,20}"></label>
+              <button type="submit" class="btn btn-primary">Save</button>
             </form>
-          </div>
+            <form method="POST" action="/teachers/delete" class="inline-edit-del" data-confirm="Remove {{.Name}}? Their periods in the timetable become empty.">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button type="submit" class="btn btn-sm btn-danger">Remove teacher</button>
+            </form>
+          </details>
         </td>
         {{end}}
       </tr>
     {{else}}
-      <tr><td colspan="5" class="empty">No teachers yet.</td></tr>
+      <tr><td colspan="6" class="empty">No teachers yet.</td></tr>
     {{end}}
     </tbody>
   </table></div>

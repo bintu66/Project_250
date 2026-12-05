@@ -1,5 +1,5 @@
-// Package config reads all settings from environment variables (or a .env file)
-// so the same code runs on a laptop, in Docker and on Vercel without edits.
+// Package config reads settings from env variables (or .env file),
+// so same code works on pc, docker and vercel
 package config
 
 import (
@@ -13,35 +13,36 @@ import (
 	_ "time/tzdata" // embeds the timezone database so TIMEZONE works in tiny Docker images and on Vercel
 )
 
-// Config holds every setting the app needs. Nothing else reads os.Getenv.
+// Config has all settings. only this file reads os.Getenv
 type Config struct {
 	AppName     string
+	SchoolName  string // shown on the login page and report cards
+	SchoolPhone string // office phone, for "need help?" and forgot password
 	Port        string
 	DatabaseURL string
 	JWTSecret   string
 	SessionTTL  time.Duration
 
-	// Location is the school's timezone. "Today" is always computed here,
-	// never by the database server, so dates match the school's calendar.
+	// school timezone. "today" is always worked out here, not by the db
 	Location   *time.Location
-	SchoolDays []string // e.g. Sun..Thu in Bangladesh, Mon..Fri elsewhere
+	SchoolDays []string // Sun..Thu in bangladesh
 
 	AdminUsername string
 	AdminPassword string
-	DemoMode      bool // seed demo data, show demo logins, allow "reset demo data"
+	DemoMode      bool // load demo data, show demo logins on login page
 
-	LoginMaxAttempts   int
-	LoginLockDuration  time.Duration
-	MaxLeaveDays       int
-	RiskWindowDays     int
-	AbsenceAlertStreak int
-	DBMaxConns         int
+	LoginMaxAttempts  int
+	LoginLockDuration time.Duration
+	MaxLeaveDays      int
+	FlagWindowDays    int // attendance of last N days is checked for flags
+	FlagAbsentDays    int // absent this many days in a row = flag
+	DBMaxConns        int
 }
 
 var validDays = map[string]bool{"Sun": true, "Mon": true, "Tue": true, "Wed": true, "Thu": true, "Fri": true, "Sat": true}
 
-// Load reads .env (if present) and the environment, then validates the result.
-// All problems are reported together so they can be fixed in one go.
+// Load reads .env + env vars and checks them.
+// all problems are shown together
 func Load() (Config, error) {
 	loadDotEnv(".env")
 
@@ -60,31 +61,33 @@ func Load() (Config, error) {
 	}
 
 	c := Config{
-		AppName:            getenv("APP_NAME", "SchoolOS"),
-		Port:               getenv("PORT", getenv("APP_PORT", "8080")), // PORT is what most hosts set
-		DatabaseURL:        os.Getenv("DATABASE_URL"),
-		JWTSecret:          os.Getenv("JWT_SECRET"),
-		AdminUsername:      getenv("ADMIN_USERNAME", "admin"),
-		AdminPassword:      os.Getenv("ADMIN_PASSWORD"),
-		DemoMode:           getenv("DEMO_MODE", "false") == "true",
-		SessionTTL:         time.Duration(intVar("SESSION_HOURS", 12, 1)) * time.Hour,
-		LoginMaxAttempts:   intVar("LOGIN_MAX_ATTEMPTS", 5, 1),
-		LoginLockDuration:  time.Duration(intVar("LOGIN_LOCK_MINUTES", 15, 1)) * time.Minute,
-		MaxLeaveDays:       intVar("MAX_LEAVE_DAYS", 30, 1),
-		RiskWindowDays:     intVar("RISK_WINDOW_DAYS", 30, 7),
-		AbsenceAlertStreak: intVar("ABSENCE_ALERT_STREAK", 3, 2),
-		DBMaxConns:         intVar("DB_MAX_CONNS", 10, 1),
+		AppName:           getenv("APP_NAME", "SchoolOS"),
+		SchoolName:        getenv("SCHOOL_NAME", "Sunrise High School"),
+		SchoolPhone:       getenv("SCHOOL_PHONE", "02-9001234"),
+		Port:              getenv("PORT", getenv("APP_PORT", "8080")), // hosting sites set PORT
+		DatabaseURL:       os.Getenv("DATABASE_URL"),
+		JWTSecret:         os.Getenv("JWT_SECRET"),
+		AdminUsername:     getenv("ADMIN_USERNAME", "admin"),
+		AdminPassword:     os.Getenv("ADMIN_PASSWORD"),
+		DemoMode:          getenv("DEMO_MODE", "false") == "true",
+		SessionTTL:        time.Duration(intVar("SESSION_HOURS", 12, 1)) * time.Hour,
+		LoginMaxAttempts:  intVar("LOGIN_MAX_ATTEMPTS", 5, 1),
+		LoginLockDuration: time.Duration(intVar("LOGIN_LOCK_MINUTES", 3, 1)) * time.Minute,
+		MaxLeaveDays:      intVar("MAX_LEAVE_DAYS", 30, 1),
+		FlagWindowDays:    intVar("FLAG_WINDOW_DAYS", 30, 7),
+		FlagAbsentDays:    intVar("FLAG_ABSENT_DAYS", 3, 2),
+		DBMaxConns:        intVar("DB_MAX_CONNS", 10, 1),
 	}
 
 	if c.DatabaseURL == "" {
 		problems = append(problems, "DATABASE_URL is required (see .env.example)")
 	}
-	// HS256 is only as strong as its key; a short or default key can be brute-forced.
+	// short secret = token can be brute forced
 	if len(c.JWTSecret) < 32 {
 		problems = append(problems, "JWT_SECRET must be at least 32 characters (generate one with: openssl rand -hex 32)")
 	}
-	if len(c.AdminPassword) < 8 && !c.DemoMode {
-		problems = append(problems, "ADMIN_PASSWORD must be at least 8 characters when DEMO_MODE is off")
+	if len(c.AdminPassword) < 6 && !c.DemoMode {
+		problems = append(problems, "ADMIN_PASSWORD must be at least 6 characters when DEMO_MODE is off")
 	}
 	if c.AdminPassword == "" {
 		c.AdminPassword = "admin123" // demo mode only, checked above
@@ -112,13 +115,12 @@ func Load() (Config, error) {
 	return c, nil
 }
 
-// Now returns the current time in the school's timezone.
+// Now in school timezone
 func (c Config) Now() time.Time { return time.Now().In(c.Location) }
 
-// Today returns today's date (YYYY-MM-DD) in the school's timezone.
+// Today as YYYY-MM-DD in school timezone
 func (c Config) Today() string { return c.Now().Format(DateLayout) }
 
-// IsSchoolDay reports whether the given date falls on a configured school day.
 func (c Config) IsSchoolDay(t time.Time) bool {
 	day := t.Format("Mon")
 	for _, d := range c.SchoolDays {
@@ -129,7 +131,7 @@ func (c Config) IsSchoolDay(t time.Time) bool {
 	return false
 }
 
-// DateLayout is the only date format used in URLs, forms and SQL parameters.
+// DateLayout is the date format we use everywhere
 const DateLayout = "2006-01-02"
 
 func getenv(key, def string) string {
@@ -139,9 +141,9 @@ func getenv(key, def string) string {
 	return def
 }
 
-// loadDotEnv copies KEY=VALUE lines from a file into the environment.
-// Variables that are already set win, so Docker/Vercel settings override the file.
-// A missing file is fine: production hosts provide real environment variables.
+// loadDotEnv puts KEY=VALUE lines of the file into env.
+// if a var is already set it wins (docker / vercel settings).
+// no file is ok
 func loadDotEnv(path string) {
 	f, err := os.Open(path)
 	if err != nil {

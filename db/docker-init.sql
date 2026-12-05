@@ -1,4 +1,3 @@
--- Runs once, the first time the Postgres container starts with an empty volume.
--- Creates a separate database for the automated tests, so running the tests
--- (which wipe their database) can never touch the app's data.
+-- runs only the first time the postgres container starts.
+-- makes a separate db for tests, because tests wipe their db
 CREATE DATABASE school_test;

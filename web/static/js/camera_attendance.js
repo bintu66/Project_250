@@ -1,7 +1,7 @@
-// Camera check-in demo.
-// Enrolling stores a 16x16 grayscale "signature" of the webcam frame.
-// Checking in compares the live frame with every stored signature using
-// cosine similarity and marks the closest match present if it is close enough.
+// camera check in (demo, not real face recognition).
+// enroll saves a 16x16 gray picture of the face as numbers.
+// check in compares the camera with every saved one (cosine similarity)
+// and marks the closest one present if it is close enough
 (function () {
   const $ = (id) => document.getElementById(id);
   const video = $('cameraVideo');
@@ -27,7 +27,7 @@
     return out;
   }
 
-  // Returns 256 numbers between 0 and 1 (one per pixel of a 16x16 thumbnail).
+  // 256 numbers 0..1, one per pixel of 16x16
   function signature() {
     if (!stream || video.readyState < 2) return null;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -69,13 +69,10 @@
     try {
       await post('/attendance/face/enroll', { student_id: id, signature: sig });
       const student = roster.find((s) => s.id === id);
-      if (student) {
-        if (!student.face_signature) $('faceCount').textContent = Number($('faceCount').textContent) + 1;
-        student.face_signature = JSON.stringify(sig);
-      }
-      $('enrolled-' + id).textContent = 'enrolled';
+      if (student) student.face_signature = JSON.stringify(sig);
+      $('enrolled-' + id).textContent = 'saved';
       $('enrolled-' + id).className = 'badge badge-ok';
-      show('Signature saved for ' + (student ? student.name : 'student') + '.', true);
+      show('Face saved for ' + (student ? student.name : 'student') + '.', true);
     } catch (err) {
       show(err.message, false);
     }
@@ -92,14 +89,13 @@
       if (score > bestScore) { best = s; bestScore = score; }
     }
     if (!best || bestScore < MATCH_THRESHOLD) {
-      return show('No enrolled student matched (best similarity ' + (bestScore * 100).toFixed(1) + '%).', false);
+      return show('Nobody of this class matched (closest was ' + (bestScore * 100).toFixed(1) + '% alike).', false);
     }
     try {
       const out = await post('/attendance/check-in', { student_id: best.id, method: 'camera' });
-      $('status-' + best.id).textContent = 'present (camera)';
+      $('status-' + best.id).textContent = out.status + ' · ' + out.method;
       $('status-' + best.id).className = 'badge badge-ok';
-      $('markedCount').textContent = Number($('markedCount').textContent) + 1;
-      show(out.student + ' checked in (similarity ' + (bestScore * 100).toFixed(1) + '%).', true);
+      show(out.student + ': ' + out.status + ' (' + (bestScore * 100).toFixed(1) + '% alike).', true);
     } catch (err) {
       show(err.message, false);
     }

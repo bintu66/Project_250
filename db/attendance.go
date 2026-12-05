@@ -7,17 +7,17 @@ import (
 	"school-monitor/models"
 )
 
-// In every query below, "attended" = present or late, and rates are divided by
-// present + late + absent. Excused days count neither way.
+// in all queries here: attended = present or late,
+// rate = attended / (present + late + absent). excused days dont count at all
 
-// AttendanceSheet returns the students of a class with their status on a date.
+// AttendanceSheet: students of a class with their status on a date
 func AttendanceSheet(class, date string) ([]models.AttendanceRow, error) {
 	rows, err := DB.Query(`
 		SELECT s.id, s.roll_no, s.name, s.section, COALESCE(a.status, ''), COALESCE(a.method, '')
 		FROM students s
 		LEFT JOIN attendance a ON a.student_id = s.id AND a.date = $2
 		WHERE s.class = $1
-		ORDER BY s.roll_no`, class, date)
+		ORDER BY s.section, s.roll_no`, class, date)
 	if err != nil {
 		return nil, err
 	}
@@ -33,15 +33,14 @@ func AttendanceSheet(class, date string) ([]models.AttendanceRow, error) {
 	return list, rows.Err()
 }
 
-// SaveAttendance stores statuses for many students on one date in a single
-// transaction: either every row is saved or none is.
-// It is the one place attendance is written, for manual, camera and biometric modes.
+// SaveAttendance saves many students for one date in one transaction
+// (all or nothing). register, camera and fingerprint all save through here
 func SaveAttendance(date, method string, statuses map[int]string) error {
 	tx, err := DB.Begin()
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback() // does nothing after a successful Commit
+	defer tx.Rollback() // does nothing after Commit
 
 	for studentID, status := range statuses {
 		if err := upsertAttendance(tx, studentID, date, status, method); err != nil {
@@ -51,7 +50,7 @@ func SaveAttendance(date, method string, statuses map[int]string) error {
 	return tx.Commit()
 }
 
-// upsertAttendance inserts the day's record, or updates it if one already exists.
+// upsertAttendance: insert, or update if the day already has a row
 func upsertAttendance(tx *sql.Tx, studentID int, date, status, method string) error {
 	_, err := tx.Exec(`
 		INSERT INTO attendance (student_id, date, status, method)
@@ -62,7 +61,7 @@ func upsertAttendance(tx *sql.Tx, studentID int, date, status, method string) er
 	return err
 }
 
-// AttendanceSummary returns per-student totals for a class between two dates.
+// AttendanceSummary: totals per student of a class between 2 dates
 func AttendanceSummary(class, from, to string) ([]models.AttendanceSummary, error) {
 	rows, err := DB.Query(`
 		SELECT s.roll_no, s.name,
@@ -74,7 +73,7 @@ func AttendanceSummary(class, from, to string) ([]models.AttendanceSummary, erro
 		LEFT JOIN attendance a ON a.student_id = s.id AND a.date BETWEEN $2 AND $3
 		WHERE s.class = $1
 		GROUP BY s.id
-		ORDER BY s.roll_no`, class, from, to)
+		ORDER BY s.section, s.roll_no`, class, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -94,8 +93,7 @@ func AttendanceSummary(class, from, to string) ([]models.AttendanceSummary, erro
 	return list, rows.Err()
 }
 
-// DailyRates returns the school-wide attendance rate for each day in [from, to]
-// that has records (dashboard trend chart).
+// DailyRates: attendance % of the whole school per day (dashboard chart)
 func DailyRates(from, to string) ([]models.DailyRate, error) {
 	rows, err := DB.Query(`
 		SELECT date::text,
@@ -123,7 +121,7 @@ func DailyRates(from, to string) ([]models.DailyRate, error) {
 	return list, rows.Err()
 }
 
-// DayCounts returns how many students were marked on a date and how many attended.
+// DayCounts: how many marked on a date and how many came
 func DayCounts(date string) (marked, attended int, err error) {
 	err = DB.QueryRow(`
 		SELECT COUNT(*), COUNT(*) FILTER (WHERE status IN ('present', 'late'))
@@ -131,7 +129,7 @@ func DayCounts(date string) (marked, attended int, err error) {
 	return marked, attended, err
 }
 
-// StudentAttendance returns attended and counted days for one student (report card).
+// StudentAttendance: attended and counted days of one student (report card)
 func StudentAttendance(studentID int) (attended, counted int, err error) {
 	err = DB.QueryRow(`
 		SELECT COUNT(*) FILTER (WHERE status IN ('present', 'late')),
@@ -140,40 +138,18 @@ func StudentAttendance(studentID int) (attended, counted int, err error) {
 	return attended, counted, err
 }
 
-// RecentStatuses returns each student's statuses since a date, newest first,
-// so the absence-streak rule can be applied in Go.
-func RecentStatuses(since string) (map[int][]string, error) {
-	rows, err := DB.Query(`
-		SELECT student_id, status FROM attendance
-		WHERE date >= $1
-		ORDER BY student_id, date DESC`, since)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := make(map[int][]string)
-	for rows.Next() {
-		var id int
-		var status string
-		if err := rows.Scan(&id, &status); err != nil {
-			return nil, err
-		}
-		out[id] = append(out[id], status)
-	}
-	return out, rows.Err()
-}
+// ---------- camera and fingerprint demo ----------
 
-// ---------- Camera and biometric demo modes ----------
-
-// Roster returns every student with their enrolled demo credentials and today's status.
-func Roster(date string) ([]models.RosterEntry, error) {
+// Roster: students of one class with saved face / fingerprint and status today
+func Roster(class, date string) ([]models.RosterEntry, error) {
 	rows, err := DB.Query(`
 		SELECT s.id, s.roll_no, s.name, s.class,
 		       COALESCE(s.face_signature, ''), COALESCE(s.webauthn_cred_id, ''),
 		       COALESCE(a.status, ''), COALESCE(a.method, '')
 		FROM students s
 		LEFT JOIN attendance a ON a.student_id = s.id AND a.date = $1
-		ORDER BY s.class, s.roll_no`, date)
+		WHERE s.class = $2
+		ORDER BY s.section, s.roll_no`, date, class)
 	if err != nil {
 		return nil, err
 	}
@@ -189,26 +165,24 @@ func Roster(date string) ([]models.RosterEntry, error) {
 	return list, rows.Err()
 }
 
-// SetFaceSignature stores a student's camera signature.
 func SetFaceSignature(studentID int, signature string) error {
 	res, err := DB.Exec(`UPDATE students SET face_signature = $1 WHERE id = $2`, signature, studentID)
 	return mustAffect(res, err)
 }
 
-// SetWebAuthnCredential stores a student's biometric credential ID.
 func SetWebAuthnCredential(studentID int, credID string) error {
 	res, err := DB.Exec(`UPDATE students SET webauthn_cred_id = $1 WHERE id = $2`, credID, studentID)
 	return mustAffect(res, err)
 }
 
-// WebAuthnCredential returns a student's stored credential ID ("" if none).
+// WebAuthnCredential gives the saved credential id ("" if none)
 func WebAuthnCredential(studentID int) (string, error) {
 	var cred sql.NullString
 	err := DB.QueryRow(`SELECT webauthn_cred_id FROM students WHERE id = $1`, studentID).Scan(&cred)
 	return cred.String, notFound(err)
 }
 
-// markExcusedTx marks a student excused for each school day of an approved leave.
+// markExcusedTx marks a student excused on every school day of the leave
 func markExcusedTx(tx *sql.Tx, studentID int, days []time.Time) error {
 	for _, d := range days {
 		if err := upsertAttendance(tx, studentID, d.Format("2006-01-02"), models.StatusExcused, "leave"); err != nil {
@@ -216,4 +190,13 @@ func markExcusedTx(tx *sql.Tx, studentID int, days []time.Time) error {
 		}
 	}
 	return nil
+}
+
+// ClassDayCounts: students in a class, how many are marked on a date and how many came
+func ClassDayCounts(class, date string) (size, marked, attended int, err error) {
+	err = DB.QueryRow(`
+		SELECT COUNT(*), COUNT(a.id), COUNT(*) FILTER (WHERE a.status IN ('present', 'late'))
+		FROM students s LEFT JOIN attendance a ON a.student_id = s.id AND a.date = $2
+		WHERE s.class = $1`, class, date).Scan(&size, &marked, &attended)
+	return size, marked, attended, err
 }

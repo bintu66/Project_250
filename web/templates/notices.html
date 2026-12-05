@@ -1,49 +1,52 @@
 {{define "content"}}
-<div class="page-head">
-  <div><h2>Notices</h2><p>Announcements for the whole school or one class. Each notice has a private link you can send to parents (no login needed).</p></div>
-</div>
+<div class="page-head"><h2>Notices</h2></div>
 
 {{if .User.IsAdmin}}
-<section class="card">
-  <div class="card-head"><h3>Publish a notice</h3></div>
-  <form method="POST" action="/notices/create" class="card-body space-y-3">
+<details class="card add-box" {{if not .Notices}}open{{end}}>
+  <summary class="card-head"><h3>+ Write a notice</h3></summary>
+  <form method="POST" action="/notices/create" class="card-body stack">
     <div class="form-grid">
-      <div style="grid-column: span 2"><label class="label" for="title">Title *</label><input class="input" id="title" name="title" required maxlength="150"></div>
-      <div><label class="label" for="class">For</label>
-        <select class="input" id="class" name="class"><option value="All">Everyone</option>{{range .Classes}}<option value="{{.}}">Class {{.}} only</option>{{end}}</select></div>
+      <div class="span-2"><label class="label" for="title">Title</label><input class="input" id="title" name="title" required maxlength="150" autocomplete="off"></div>
+      <div><label class="label" for="class">Who can see it</label>
+        <select class="input" id="class" name="class"><option value="All">Everyone</option>{{range .Classes}}<option value="{{.}}">Only class {{.}}</option>{{end}}</select></div>
     </div>
-    <div><label class="label" for="content">Message *</label><textarea class="input" id="content" name="content" required maxlength="5000" rows="4"></textarea></div>
-    <button type="submit" class="btn btn-primary">Publish</button>
+    <div><label class="label" for="content">Message</label><textarea class="input" id="content" name="content" required maxlength="5000" rows="4"></textarea></div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Publish</button></div>
   </form>
-</section>
+</details>
 {{end}}
 
 {{range .Notices}}
 <article class="card">
   <div class="card-head">
-    <div><h3>{{.Title}}</h3><p>{{.CreatedAt}} · {{if eq .Class "All"}}Everyone{{else}}Class {{.Class}}{{end}}</p></div>
+    <div><h3>{{.Title}}</h3><p>{{slice .CreatedAt 0 10}} · {{if eq .Class "All"}}everyone{{else}}class {{.Class}}{{end}}</p></div>
     {{if $.User.IsStaff}}
-    <div class="flex items-center gap-2">
-      <input class="input text-xs" style="width: 18rem" readonly value="{{$.BaseURL}}/parent/{{.ShareToken}}" aria-label="Parent link" onclick="this.select()">
-      <button type="button" class="btn btn-sm" data-copy="{{$.BaseURL}}/parent/{{.ShareToken}}">Copy link</button>
+    <div class="row">
+      <button type="button" class="btn btn-sm" data-copy="{{$.BaseURL}}/parent/{{.ShareToken}}" title="A link parents can open without login">Copy link for parents</button>
       {{if $.User.IsAdmin}}
-      <form method="POST" action="/notices/delete" data-confirm="Delete this notice? Its parent link will stop working.">
+      <form method="POST" action="/notices/delete" data-confirm="Delete this notice? The parent link will stop working.">
         <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn btn-sm btn-danger">Delete</button>
       </form>
       {{end}}
     </div>
     {{end}}
   </div>
-  <div class="card-body text-sm" style="white-space: pre-line">{{.Content}}</div>
+  <div class="card-body pre">{{.Content}}</div>
 </article>
 {{else}}
 <section class="card"><p class="empty">No notices yet.</p></section>
 {{end}}
 
 <script>
+  // copy the parent link. if the browser blocks it, show the link so it can be copied by hand
   document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Select and copy'; }
-    setTimeout(() => { b.textContent = 'Copy link'; }, 2000);
+    try {
+      await navigator.clipboard.writeText(b.dataset.copy);
+      b.textContent = 'Copied';
+      setTimeout(() => { b.textContent = 'Copy link for parents'; }, 2000);
+    } catch (e) {
+      window.prompt('Copy this link:', b.dataset.copy);
+    }
   }));
 </script>
 {{end}}

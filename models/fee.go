@@ -1,11 +1,11 @@
 package models
 
-// Fee is one invoice for a student.
+// Fee is one bill of a student
 type Fee struct {
 	ID          int
 	StudentID   int
 	StudentName string
-	RollNo      string
+	RollNo      int
 	Class       string
 	Title       string
 	Amount      float64
@@ -13,11 +13,11 @@ type Fee struct {
 	DueDate     string
 }
 
-// Due is the amount still owed.
+// Due = money still left
 func (f Fee) Due() float64 { return f.Amount - f.Paid }
 
-// Status is calculated from the amounts instead of being stored,
-// so it can never disagree with them.
+// Status is worked out from the amounts, not saved,
+// so it can never be wrong
 func (f Fee) Status() string {
 	switch {
 	case f.Paid >= f.Amount:
@@ -29,5 +29,5 @@ func (f Fee) Status() string {
 	}
 }
 
-// IsOverdue reports whether money is still owed after the due date.
+// IsOverdue: money left and due date is over
 func (f Fee) IsOverdue(today string) bool { return f.Status() != "paid" && f.DueDate < today }
