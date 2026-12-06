@@ -5,11 +5,12 @@
   const sidebar = document.querySelector('#app-sidebar');
   const sidebarBackdrop = document.querySelector('[data-sidebar-backdrop]');
 
+  // theme + sidebar are saved in localStorage
   const savePreference = (key, value) => {
     try {
       localStorage.setItem(key, value);
     } catch (error) {
-      console.warn(`Unable to save ${key} preference.`, error);
+      console.warn('cant save ' + key, error);
     }
   };
 
@@ -28,7 +29,7 @@
     sidebar.inert = collapsed;
 
     if (persist) {
-      savePreference('schoolos-sidebar-collapsed', String(collapsed));
+      savePreference('classtrail-sidebar-collapsed', String(collapsed));
     }
   };
 
@@ -38,7 +39,7 @@
   themeToggle.addEventListener('click', () => {
     const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     applyTheme(nextTheme);
-    savePreference('schoolos-theme', nextTheme);
+    savePreference('classtrail-theme', nextTheme);
   });
 
   sidebarToggle.addEventListener('click', () => {
@@ -50,6 +51,7 @@
     sidebarToggle.focus();
   });
 
+  // on phone close the menu after clicking a link
   sidebar.querySelectorAll('a').forEach((link) => {
     link.addEventListener('click', () => {
       if (window.matchMedia('(max-width: 767px)').matches) {

@@ -86,9 +86,8 @@ func WithUser(ctx context.Context, u models.User) context.Context {
 	return context.WithValue(ctx, contextKey{}, u)
 }
 
-// SetSessionCookie saves the jwt in the browser
-// SetSessionCookie: keep = false makes a browser-session cookie (gone when the
-// browser closes), keep = true keeps it for ttl ("remember me")
+// SetSessionCookie saves the jwt in the browser.
+// keep = false: gone when the browser closes, keep = true: stays for ttl (remember me)
 func SetSessionCookie(w http.ResponseWriter, r *http.Request, token string, ttl time.Duration, keep bool) {
 	maxAge := 0
 	if keep {

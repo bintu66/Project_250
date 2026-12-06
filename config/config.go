@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	_ "time/tzdata" // embeds the timezone database so TIMEZONE works in tiny Docker images and on Vercel
+	_ "time/tzdata" // timezone data inside the binary (alpine / vercel dont have it)
 )
 
 // Config has all settings. only this file reads os.Getenv
@@ -31,12 +31,13 @@ type Config struct {
 	AdminPassword string
 	DemoMode      bool // load demo data, show demo logins on login page
 
-	LoginMaxAttempts  int
-	LoginLockDuration time.Duration
-	MaxLeaveDays      int
-	FlagWindowDays    int // attendance of last N days is checked for flags
-	FlagAbsentDays    int // absent this many days in a row = flag
-	DBMaxConns        int
+	LoginMaxAttempts    int
+	LoginLockDuration   time.Duration
+	LoginIPMaxPerMinute int
+	MaxLeaveDays        int
+	FlagWindowDays      int // attendance of last N days is checked for flags
+	FlagAbsentDays      int // absent this many days in a row = flag
+	DBMaxConns          int
 }
 
 var validDays = map[string]bool{"Sun": true, "Mon": true, "Tue": true, "Wed": true, "Thu": true, "Fri": true, "Sat": true}
@@ -61,22 +62,23 @@ func Load() (Config, error) {
 	}
 
 	c := Config{
-		AppName:           getenv("APP_NAME", "SchoolOS"),
-		SchoolName:        getenv("SCHOOL_NAME", "Sunrise High School"),
-		SchoolPhone:       getenv("SCHOOL_PHONE", "02-9001234"),
-		Port:              getenv("PORT", getenv("APP_PORT", "8080")), // hosting sites set PORT
-		DatabaseURL:       os.Getenv("DATABASE_URL"),
-		JWTSecret:         os.Getenv("JWT_SECRET"),
-		AdminUsername:     getenv("ADMIN_USERNAME", "admin"),
-		AdminPassword:     os.Getenv("ADMIN_PASSWORD"),
-		DemoMode:          getenv("DEMO_MODE", "false") == "true",
-		SessionTTL:        time.Duration(intVar("SESSION_HOURS", 12, 1)) * time.Hour,
-		LoginMaxAttempts:  intVar("LOGIN_MAX_ATTEMPTS", 5, 1),
-		LoginLockDuration: time.Duration(intVar("LOGIN_LOCK_MINUTES", 3, 1)) * time.Minute,
-		MaxLeaveDays:      intVar("MAX_LEAVE_DAYS", 30, 1),
-		FlagWindowDays:    intVar("FLAG_WINDOW_DAYS", 30, 7),
-		FlagAbsentDays:    intVar("FLAG_ABSENT_DAYS", 3, 2),
-		DBMaxConns:        intVar("DB_MAX_CONNS", 10, 1),
+		AppName:             getenv("APP_NAME", "Classtrail"),
+		SchoolName:          getenv("SCHOOL_NAME", "Sunrise High School"),
+		SchoolPhone:         getenv("SCHOOL_PHONE", "02-9001234"),
+		Port:                getenv("PORT", getenv("APP_PORT", "8080")), // hosting sites set PORT
+		DatabaseURL:         os.Getenv("DATABASE_URL"),
+		JWTSecret:           os.Getenv("JWT_SECRET"),
+		AdminUsername:       getenv("ADMIN_USERNAME", "admin"),
+		AdminPassword:       os.Getenv("ADMIN_PASSWORD"),
+		DemoMode:            getenv("DEMO_MODE", "false") == "true",
+		SessionTTL:          time.Duration(intVar("SESSION_HOURS", 12, 1)) * time.Hour,
+		LoginMaxAttempts:    intVar("LOGIN_MAX_ATTEMPTS", 5, 1),
+		LoginLockDuration:   time.Duration(intVar("LOGIN_LOCK_MINUTES", 3, 1)) * time.Minute,
+		LoginIPMaxPerMinute: intVar("LOGIN_IP_MAX_PER_MINUTE", 20, 1),
+		MaxLeaveDays:        intVar("MAX_LEAVE_DAYS", 30, 1),
+		FlagWindowDays:      intVar("FLAG_WINDOW_DAYS", 30, 7),
+		FlagAbsentDays:      intVar("FLAG_ABSENT_DAYS", 3, 2),
+		DBMaxConns:          intVar("DB_MAX_CONNS", 10, 1),
 	}
 
 	if c.DatabaseURL == "" {
@@ -95,7 +97,7 @@ func Load() (Config, error) {
 
 	loc, err := time.LoadLocation(getenv("TIMEZONE", "Asia/Dhaka"))
 	if err != nil {
-		problems = append(problems, "TIMEZONE is not a valid IANA name, e.g. Asia/Dhaka")
+		problems = append(problems, "TIMEZONE is not valid, use something like Asia/Dhaka")
 		loc = time.UTC
 	}
 	c.Location = loc

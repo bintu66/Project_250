@@ -12,10 +12,10 @@ import (
 	"school-monitor/services"
 )
 
-// ---------- student: my attendance, check in, ask the teacher ----------
+// ---- student side ----
 
 // checkInClosed gives why a student can't check in now ("" = open).
-// demo mode is always open so it can be shown any time
+// demo mode always open, so we can show it anytime
 func (s *Server) checkInClosed() string {
 	if s.Cfg.DemoMode {
 		return ""
@@ -85,7 +85,7 @@ func (s *Server) MyAttendancePage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// MySaveFace: the student saves their face once. after that only a teacher can remove it
+// face is saved only once, after that the teacher has to remove it
 func (s *Server) MySaveFace(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Signature []float64 `json:"signature"`
@@ -106,7 +106,7 @@ func (s *Server) MySaveFace(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, apiResponse{OK: true})
 }
 
-// MySaveFinger: same for the fingerprint of this device
+// same for fingerprint
 func (s *Server) MySaveFinger(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		CredID string `json:"cred_id"`
@@ -127,7 +127,7 @@ func (s *Server) MySaveFinger(w http.ResponseWriter, r *http.Request) {
 }
 
 // MyCheckIn: the server compares the face / fingerprint with the saved one,
-// so a student can't check in as someone else
+// so nobody can check in for a friend
 func (s *Server) MyCheckIn(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Method    string    `json:"method"`
@@ -220,7 +220,7 @@ func (s *Server) MyAsk(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, back, "Sent to your class teacher.")
 }
 
-// ---------- staff: class teacher / head teacher decide the requests ----------
+// ---- staff side (class teacher / head teacher) ----
 
 // requestScope: which class's requests this user decides.
 // admin = every class (""), class teacher = their class, others = none
@@ -235,7 +235,7 @@ func requestScope(u models.User) (class string, ok bool, err error) {
 	return class, class != "", err
 }
 
-// attendanceTabs: the Requests tab (with the open count) is only for those who decide
+// Requests tab only for the ones who can decide
 func attendanceTabs(u models.User, data map[string]any) error {
 	class, ok, err := requestScope(u)
 	if err != nil || !ok {

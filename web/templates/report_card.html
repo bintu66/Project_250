@@ -47,7 +47,7 @@
     <div class="stat"><p class="k">Total</p><p class="v">{{.TotalScore}} / {{.TotalMax}}</p><p class="s">{{pct .Percent}}%</p></div>
     <div class="stat"><p class="k">Grade</p><p class="v">{{.Grade}}</p><p class="s">GPA {{printf "%.2f" .GPA}} out of 4</p></div>
     <div class="stat"><p class="k">Result</p><p class="v {{if .Passed}}text-ok{{else}}text-bad{{end}}">{{if .Passed}}Pass{{else}}Fail{{end}}</p><p class="s">{{if not .Passed}}failed in a subject{{else}}passed every subject{{end}}</p></div>
-    <div class="stat"><p class="k">Attendance</p><p class="v">{{if .HasAttendance}}{{pct .AttendanceRate}}%{{else}}–{{end}}</p><p class="s">this year</p></div>
+    <div class="stat"><p class="k">Attendance</p><p class="v">{{if .HasAttendance}}{{pct .AttendanceRate}}%{{else}}-{{end}}</p><p class="s">this year</p></div>
   </div>
   {{else}}
   <p class="empty">No {{examName .ExamType}} marks for this student yet.</p>

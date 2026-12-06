@@ -14,8 +14,7 @@ const (
 	FaceSize     = 16 * 16    // the face is a 16x16 grey picture
 )
 
-// CheckInStatus says what a student gets for checking in at this time.
-// open = false before 7:00 and after 11:15
+// CheckInStatus: present or late by the time. closed before 7:00 and after 11:15
 func CheckInStatus(now time.Time) (status string, open bool) {
 	m := now.Hour()*60 + now.Minute()
 	if m < LateFrom {
@@ -24,8 +23,8 @@ func CheckInStatus(now time.Time) (status string, open bool) {
 	return "late", m < CheckInUntil
 }
 
-// FaceSimilarity compares 2 face pictures (cosine similarity, 1 = same).
-// only a demo: real face recognition needs a trained model
+// cosine similarity of 2 faces, 1 = same.
+// just for demo, real face recognition needs a trained model
 func FaceSimilarity(a, b []float64) float64 {
 	if len(a) != len(b) || len(a) == 0 {
 		return 0

@@ -50,7 +50,7 @@
             <label class="text-muted"><input type="radio" name="status_{{.StudentID}}" value="excused" {{if eq .Status "excused"}}checked{{end}}> Leave</label>
           </div>
         </td>
-        <td class="text-muted">{{if .Method}}{{howName .Method}}{{else}}–{{end}}</td>
+        <td class="text-muted">{{if .Method}}{{howName .Method}}{{else}}-{{end}}</td>
       </tr>
     {{end}}
     </tbody>
@@ -88,7 +88,7 @@
       <tr>
         <td class="num">{{.RollNo}}</td><td class="strong">{{.Name}}</td>
         <td class="num">{{.Present}}</td><td class="num">{{.Late}}</td><td class="num">{{.Absent}}</td><td class="num">{{.Excused}}</td>
-        <td class="num strong">{{if .HasRate}}<span class="{{if lt .Rate 75.0}}text-bad{{end}}">{{pct .Rate}}%</span>{{else}}–{{end}}</td>
+        <td class="num strong">{{if .HasRate}}<span class="{{if lt .Rate 75.0}}text-bad{{end}}">{{pct .Rate}}%</span>{{else}}-{{end}}</td>
       </tr>
     {{else}}
       <tr><td colspan="7" class="empty">Nothing saved between these dates.</td></tr>

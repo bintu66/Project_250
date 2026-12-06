@@ -1,4 +1,3 @@
-// main.go starts the server (on my pc or in docker)
 package main
 
 import (
@@ -24,7 +23,8 @@ func main() {
 	srv := &http.Server{
 		Addr:    ":" + a.Config.Port,
 		Handler: a.Handler,
-		// timeouts so a slow client cant hold the connection forever
+
+		// to prevent slow data input
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -38,7 +38,7 @@ func main() {
 		}
 	}()
 
-	// on ctrl+c / docker stop, let running requests finish first
+	// program er step by step termination
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop

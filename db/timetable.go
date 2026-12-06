@@ -177,7 +177,7 @@ func SetPeriod(class, day string, period int, subject string, teacherID int) (cl
 	return "", err
 }
 
-// ---------- cover (substitute) planning ----------
+// ---- cover (substitute) ----
 
 // LessonsOnDays: how many classes a teacher has on these dates
 func LessonsOnDays(teacherID int, days []time.Time) (int, error) {

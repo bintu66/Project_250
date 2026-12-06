@@ -32,7 +32,7 @@
         <td class="num">{{.RollNo}}</td>
         <td class="strong">{{.Name}}</td>
         <td><input class="input input-sm score-input" style="width: 90px" type="number" name="score_{{.StudentID}}" value="{{if .HasScore}}{{.Score}}{{end}}" min="0" max="{{$.MaxScore}}" step="0.5" aria-label="Score of {{.Name}}"></td>
-        <td>{{if .HasScore}}<span class="badge {{if eq .Grade "F"}}badge-bad{{else if eq .Grade "D" "C"}}badge-warn{{else}}badge-ok{{end}}">{{.Grade}}</span>{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if .HasScore}}<span class="badge {{if eq .Grade "F"}}badge-bad{{else if eq .Grade "D" "C"}}badge-warn{{else}}badge-ok{{end}}">{{.Grade}}</span>{{else}}<span class="text-muted">-</span>{{end}}</td>
       </tr>
     {{end}}
     </tbody>

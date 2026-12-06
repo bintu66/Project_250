@@ -21,9 +21,9 @@
 {{end}}
 
 <section class="card stats">
-  <div class="stat"><p class="k">Attendance</p><p class="v">{{if $p.HasAttendance}}{{pct $p.Attendance}}%{{else}}–{{end}}</p><p class="s">last {{.WindowDays}} days, 75% needed · <a class="btn-link" href="/my-attendance">see days</a></p></div>
-  <div class="stat"><p class="k">Marks</p><p class="v">{{if $p.HasMarks}}{{pct $p.Marks}}%{{else}}–{{end}}</p><p class="s">all exams so far</p></div>
-  <div class="stat"><p class="k">Homework given</p><p class="v">{{if $p.HasHomework}}{{pct $p.Homework}}%{{else}}–{{end}}</p><p class="s">of what was due</p></div>
+  <div class="stat"><p class="k">Attendance</p><p class="v">{{if $p.HasAttendance}}{{pct $p.Attendance}}%{{else}}-{{end}}</p><p class="s">last {{.WindowDays}} days, 75% needed · <a class="btn-link" href="/my-attendance">see days</a></p></div>
+  <div class="stat"><p class="k">Marks</p><p class="v">{{if $p.HasMarks}}{{pct $p.Marks}}%{{else}}-{{end}}</p><p class="s">all exams so far</p></div>
+  <div class="stat"><p class="k">Homework given</p><p class="v">{{if $p.HasHomework}}{{pct $p.Homework}}%{{else}}-{{end}}</p><p class="s">of what was due</p></div>
 </section>
 
 <div class="grid-2">

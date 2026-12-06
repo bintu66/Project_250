@@ -92,7 +92,7 @@
       <tr>
         <td class="strong">{{.Username}}{{if eq .ID $.User.ID}} <span class="badge badge-info">you</span>{{end}}</td>
         <td>{{.RoleLabel}}</td>
-        <td>{{if .DisplayName}}{{.DisplayName}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if .DisplayName}}{{.DisplayName}}{{else}}<span class="text-muted">-</span>{{end}}</td>
         <td class="num">
           {{if ne .ID $.User.ID}}
           <details class="inline-edit">

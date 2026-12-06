@@ -15,7 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/stdlib" // adapts pgx to Go's standard database/sql
+	"github.com/jackc/pgx/v5/stdlib" // pgx driver for database/sql
 )
 
 // DB is the connection pool, opened once at start (safe to share)

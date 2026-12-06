@@ -37,7 +37,7 @@
     const muted = cssVar('--muted');
 
     // lines at 0, 50, 100 %
-    ctx.font = '11px system-ui, sans-serif';
+    ctx.font = '11px "Plex Sans", system-ui, sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     [0, 50, 100].forEach((pct) => {
@@ -52,7 +52,7 @@
       ctx.fillText(pct + '%', padLeft - 6, y);
     });
 
-    // one bar per day. under 75% is yellow, under 50% red
+    // one bar per day. light ink if ok, under 75% yellow, under 50% red
     const slotW = chartW / labels.length;
     const barW = Math.min(36, slotW * 0.6);
     labels.forEach((label, i) => {
@@ -61,8 +61,15 @@
       const x = padLeft + i * slotW + (slotW - barW) / 2;
       const y = padTop + chartH - barH;
 
-      ctx.fillStyle = rate >= 75 ? cssVar('--brand') : rate >= 50 ? cssVar('--warn') : cssVar('--bad');
-      ctx.fillRect(x, y, barW, barH);
+      ctx.fillStyle = rate >= 75 ? cssVar('--chart-bar') : rate >= 50 ? cssVar('--warn') : cssVar('--bad');
+      // round top corners only (old browsers just get a square bar)
+      if (ctx.roundRect) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, barW, barH, [4, 4, 0, 0]);
+        ctx.fill();
+      } else {
+        ctx.fillRect(x, y, barW, barH);
+      }
 
       ctx.fillStyle = muted;
       ctx.textAlign = 'center';

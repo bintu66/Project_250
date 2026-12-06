@@ -164,3 +164,54 @@ func TestLoginLimiterLocksAfterMaxAttempts(t *testing.T) {
 		t.Fatal("old wrong tries should be forgotten")
 	}
 }
+
+func TestIPRateLimiter(t *testing.T) {
+	now := time.Now()
+	l := NewIPRateLimiter(20, time.Minute)
+	l.now = func() time.Time { return now }
+
+	h := l.Limit(nil)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	// 20 from the same ip are ok
+	for i := 0; i < 20; i++ {
+		r := httptest.NewRequest("POST", "/login", nil)
+		r.RemoteAddr = "203.0.113.10:1234"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("request %d: status %d, want 200", i+1, w.Code)
+		}
+	}
+
+	// 21st one gets 429
+	r := httptest.NewRequest("POST", "/login", nil)
+	r.RemoteAddr = "203.0.113.10:5678"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusTooManyRequests {
+		t.Fatalf("21st request: status %d, want 429", w.Code)
+	}
+	if w.Header().Get("Retry-After") != "60" {
+		t.Errorf("Retry-After = %q, want 60", w.Header().Get("Retry-After"))
+	}
+
+	// other ip (also through X-Forwarded-For) still works
+	r2 := httptest.NewRequest("POST", "/login", nil)
+	r2.RemoteAddr = "10.0.0.1:1111"
+	r2.Header.Set("X-Forwarded-For", "198.51.100.5, 10.0.0.1")
+	w2 := httptest.NewRecorder()
+	h.ServeHTTP(w2, r2)
+	if w2.Code != http.StatusOK {
+		t.Fatalf("different IP: status %d, want 200", w2.Code)
+	}
+
+	// 1 minute later it works again
+	now = now.Add(time.Minute)
+	w3 := httptest.NewRecorder()
+	h.ServeHTTP(w3, r)
+	if w3.Code != http.StatusOK {
+		t.Fatalf("after window reset: status %d, want 200", w3.Code)
+	}
+}

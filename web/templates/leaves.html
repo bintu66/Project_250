@@ -11,12 +11,12 @@
     <div class="form-grid">
       {{if .User.IsAdmin}}
       <div><label class="label" for="lv-student">Student</label>
-        <select class="input" id="lv-student" name="student_id"><option value="">–</option>
+        <select class="input" id="lv-student" name="student_id"><option value="">-</option>
           {{$prev := ""}}{{range .Students}}{{if ne .Class $prev}}{{if $prev}}</optgroup>{{end}}<optgroup label="Class {{.Class}}">{{$prev = .Class}}{{end}}
           <option value="{{.ID}}">{{.RollNo}}. {{.Name}}</option>{{end}}{{if $prev}}</optgroup>{{end}}
         </select></div>
       <div><label class="label" for="lv-teacher">or teacher</label>
-        <select class="input" id="lv-teacher" name="teacher_id"><option value="">–</option>{{range .Teachers}}<option value="{{.ID}}">{{.Name}} ({{.Subject}})</option>{{end}}</select></div>
+        <select class="input" id="lv-teacher" name="teacher_id"><option value="">-</option>{{range .Teachers}}<option value="{{.ID}}">{{.Name}} ({{.Subject}})</option>{{end}}</select></div>
       {{end}}
       <div><label class="label" for="start">From</label><input class="input" type="date" id="start" name="start_date" value="{{.Today}}" required></div>
       <div><label class="label" for="end">To</label><input class="input" type="date" id="end" name="end_date" value="{{.Today}}" required></div>

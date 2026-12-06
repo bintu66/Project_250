@@ -40,7 +40,7 @@
     {{range .Submissions}}
       <tr>
         <td class="strong">{{.StudentName}}<br><span class="text-muted">roll {{.RollNo}}</span></td>
-        <td class="pre" style="max-width: 380px">{{if .Text}}{{.Text}}<br><span class="text-muted">{{.SubmittedAt}}</span>{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td class="pre" style="max-width: 380px">{{if .Text}}{{.Text}}<br><span class="text-muted">{{.SubmittedAt}}</span>{{else}}<span class="text-muted">-</span>{{end}}</td>
         <td>{{if eq .Status "graded"}}<span class="badge badge-ok">checked</span>{{else if eq .Status "submitted"}}<span class="badge badge-info">given</span>{{else if $.IsOverdue}}<span class="badge badge-bad">missed</span>{{else}}<span class="badge badge-warn">not yet</span>{{end}}</td>
         <td>
           {{if and .Status $.CanGrade}}
@@ -51,7 +51,7 @@
             <button type="submit" class="btn btn-sm btn-primary">Save</button>
           </form>
           {{else if .Grade}}{{.Grade}}{{if .Feedback}} · <span class="text-muted">{{.Feedback}}</span>{{end}}
-          {{else}}<span class="text-muted">–</span>{{end}}
+          {{else}}<span class="text-muted">-</span>{{end}}
         </td>
       </tr>
     {{else}}

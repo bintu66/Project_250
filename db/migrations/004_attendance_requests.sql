@@ -1,4 +1,4 @@
--- round 3: students check in themselves (face / fingerprint) or ask the
+-- 004: students check in themselves (face / fingerprint) or ask the
 -- class teacher to mark them present
 
 -- 'request' = marked by the teacher after the student asked

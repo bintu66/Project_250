@@ -1,5 +1,5 @@
-// Package handlers: read the request, call db / services, show the page.
-// no sql in here
+// Package handlers: read request -> call db / services -> show page
+// no sql here
 package handlers
 
 import (
@@ -33,8 +33,8 @@ type Server struct {
 // these pages have their own <html> (no layout)
 var standalonePages = map[string]bool{"login.html": true, "forgot.html": true, "parent_portal.html": true, "error.html": true}
 
-// NewServer parses all templates ONCE at start.
-// if one is broken the app does not even start (better than failing later)
+// NewServer parses all templates once at start.
+// if one is broken the app wont start, better than crashing later
 func NewServer(cfg config.Config) (*Server, error) {
 	s := &Server{
 		Cfg:     cfg,
@@ -120,6 +120,10 @@ func (s *Server) renderStatus(w http.ResponseWriter, r *http.Request, status int
 	data["PageTitle"] = title
 	data["Path"] = r.URL.Path
 	data["Today"] = s.Cfg.Today()
+	// same day but easy to read, for the top bar
+	if t, ok := parseDate(s.Cfg.Today()); ok {
+		data["TodayLong"] = t.Format("Monday, 2 January 2006")
+	}
 	data["DemoMode"] = s.Cfg.DemoMode
 	if _, ok := data["Flash"]; !ok {
 		data["Flash"] = r.URL.Query().Get("msg")
@@ -187,6 +191,11 @@ func (s *Server) NotFound(w http.ResponseWriter, r *http.Request) {
 	s.errorPage(w, r, http.StatusNotFound, "Page not found", "This page or record does not exist (it may have been deleted).")
 }
 
+// too many requests from one ip
+func (s *Server) TooManyRequests(w http.ResponseWriter, r *http.Request) {
+	s.errorPage(w, r, http.StatusTooManyRequests, "Too many requests", "You have made too many requests. Please wait a minute and try again.")
+}
+
 // redirectMsg goes to path with a green message
 func redirectMsg(w http.ResponseWriter, r *http.Request, path, msg string) {
 	http.Redirect(w, r, withParam(path, "msg", msg), http.StatusSeeOther)
@@ -205,7 +214,7 @@ func withParam(path, key, value string) string {
 	return path + sep + key + "=" + url.QueryEscape(value)
 }
 
-// ---------- form helpers ----------
+// ---- form helpers ----
 
 // text gives the trimmed value, false if longer than maxLen
 func text(r *http.Request, key string, maxLen int) (string, bool) {

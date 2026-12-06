@@ -29,13 +29,13 @@
 {{if .Teacher}}
 <section class="card">
   <div class="table-wrap"><table class="table routine">
-    <thead><tr><th>Day</th>{{range .Periods}}<th>{{.No}}<span class="period-time">{{.Start}}–{{.End}}</span></th>{{end}}</tr></thead>
+    <thead><tr><th>Day</th>{{range .Periods}}<th>{{.No}}<span class="period-time">{{.Start}}-{{.End}}</span></th>{{end}}</tr></thead>
     <tbody>
     {{range $day := .Days}}
       <tr>
         <td class="strong">{{$day}}</td>
         {{range $.Periods}}{{$slot := index (index $.TeacherGrid $day) .No}}
-        <td>{{if $slot.Class}}<a class="text-strong" href="/timetable?class={{$slot.Class}}">Class {{$slot.Class}}</a><br><span class="text-muted text-xs">{{$slot.Subject}}</span>{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if $slot.Class}}<a class="text-strong" href="/timetable?class={{$slot.Class}}">Class {{$slot.Class}}</a><br><span class="text-muted text-xs">{{$slot.Subject}}</span>{{else}}<span class="text-muted">-</span>{{end}}</td>
         {{end}}
       </tr>
     {{end}}
@@ -59,7 +59,7 @@
 
   {{if or .HasSchedule .User.IsAdmin}}
   <div class="table-wrap"><table class="table routine">
-    <thead><tr><th>Day</th>{{range .Periods}}<th>{{.No}}<span class="period-time">{{.Start}}–{{.End}}</span></th>{{end}}</tr></thead>
+    <thead><tr><th>Day</th>{{range .Periods}}<th>{{.No}}<span class="period-time">{{.Start}}-{{.End}}</span></th>{{end}}</tr></thead>
     <tbody>
     {{range $day := .Days}}
       <tr>
@@ -150,4 +150,4 @@
 {{end}}
 {{end}}
 
-{{define "cell"}}{{if .Subject}}<span class="{{if .TeacherID}}text-strong{{else}}text-muted{{end}}">{{.Subject}}</span><br><span class="text-muted text-xs">{{if .TeacherName}}{{.TeacherName}}{{else}}no teacher{{end}}</span>{{else}}<span class="text-muted">–</span>{{end}}{{end}}
+{{define "cell"}}{{if .Subject}}<span class="{{if .TeacherID}}text-strong{{else}}text-muted{{end}}">{{.Subject}}</span><br><span class="text-muted text-xs">{{if .TeacherName}}{{.TeacherName}}{{else}}no teacher{{end}}</span>{{else}}<span class="text-muted">-</span>{{end}}{{end}}

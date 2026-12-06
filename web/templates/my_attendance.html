@@ -66,7 +66,7 @@
     <div class="table-wrap"><table class="table">
       <thead><tr><th>Day</th><th>Note</th><th>Answer</th></tr></thead>
       <tbody>{{range .Asks}}
-        <tr><td>{{.Date}}</td><td class="text-muted">{{if .Note}}{{.Note}}{{else}}–{{end}}</td>
+        <tr><td>{{.Date}}</td><td class="text-muted">{{if .Note}}{{.Note}}{{else}}-{{end}}</td>
           <td>{{if eq .Status "pending"}}<span class="badge badge-warn">waiting</span>{{else if eq .Status "refused"}}<span class="badge badge-bad">refused</span>{{else}}<span class="badge badge-ok">marked {{.Status}}</span>{{end}}</td></tr>
       {{end}}</tbody>
     </table></div>
@@ -74,7 +74,7 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h3>Last {{.WindowDays}} days</h3><span class="text-strong">{{if .HasRate}}{{pct .Rate}}%{{else}}–{{end}}</span></div>
+    <div class="card-head"><h3>Last {{.WindowDays}} days</h3><span class="text-strong">{{if .HasRate}}{{pct .Rate}}%{{else}}-{{end}}</span></div>
     <p class="card-body text-sm text-muted" style="padding-bottom: 0">
       {{index .Counts "present"}} present · {{index .Counts "late"}} late · {{index .Counts "absent"}} absent · {{index .Counts "excused"}} on leave. Leave days don't count.
     </p>

@@ -4,7 +4,7 @@ import (
 	"school-monitor/models"
 )
 
-// ---------- fees ----------
+// ---- fees ----
 
 // ListFees, latest due date first, then by class and roll. studentID != 0 = only that student
 func ListFees(studentID int) ([]models.Fee, error) {
@@ -59,7 +59,7 @@ func DeleteFee(id int) error {
 	return mustAffect(res, err)
 }
 
-// ---------- notices ----------
+// ---- notices ----
 
 const noticeColumns = `id, title, content, class, share_token, to_char(created_at, 'YYYY-MM-DD HH24:MI')`
 

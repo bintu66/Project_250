@@ -7,7 +7,7 @@ import (
 	"school-monitor/models"
 )
 
-// ---------- students checking in themselves ----------
+// ---- students check in themselves ----
 
 // ErrAlreadySaved: a face / fingerprint is saved, only a teacher can remove it
 var ErrAlreadySaved = errors.New("already saved")
@@ -96,7 +96,7 @@ func StudentDays(studentID int, from string) ([]models.DayRecord, error) {
 	return out, rows.Err()
 }
 
-// ---------- "please mark me present" requests ----------
+// ---- "please mark me present" requests ----
 
 const requestColumns = `
 	r.id, r.student_id, s.name, s.class, s.roll_no, r.date::text, r.note, r.status,

@@ -134,7 +134,7 @@ func (s *Server) AttendanceSave(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, back, "Attendance saved for "+strconv.Itoa(len(statuses))+" students.")
 }
 
-// ---------- face / fingerprint pages (a classroom device, run by the teacher) ----------
+// ---- face / fingerprint pages (class pc, teacher runs it) ----
 
 func (s *Server) CameraPage(w http.ResponseWriter, r *http.Request) {
 	s.attendanceModePage(w, r, "attendance_camera.html", "Face check-in")
@@ -180,7 +180,7 @@ func (s *Server) attendanceModePage(w http.ResponseWriter, r *http.Request, page
 			creds++
 		}
 	}
-	// Roster goes to js as json, html/template makes it safe inside <script type="application/json">
+	// roster goes to js as json (html/template escapes it)
 	data["Roster"], data["FaceCount"], data["CredCount"] = roster, faces, creds
 	s.render(w, r, page, title, data)
 }

@@ -138,7 +138,7 @@ func StudentAttendance(studentID int) (attended, counted int, err error) {
 	return attended, counted, err
 }
 
-// ---------- camera and fingerprint demo ----------
+// ---- camera and fingerprint demo ----
 
 // Roster: students of one class with saved face / fingerprint and status today
 func Roster(class, date string) ([]models.RosterEntry, error) {

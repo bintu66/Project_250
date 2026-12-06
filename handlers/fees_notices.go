@@ -14,7 +14,7 @@ import (
 	"school-monitor/models"
 )
 
-// ---------- fees (admin only) ----------
+// ---- fees (admin only) ----
 
 // FeesPage: list (with status filter) and totals
 func (s *Server) FeesPage(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +142,7 @@ func (s *Server) FeeDelete(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, feesBack(r), "Invoice deleted.")
 }
 
-// ---------- notices ----------
+// ---- notices ----
 
 // NoticesPage. students only see notices for everyone or their class
 func (s *Server) NoticesPage(w http.ResponseWriter, r *http.Request) {

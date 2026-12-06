@@ -140,7 +140,7 @@ func (s *Server) LeaveReview(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, "/leaves", msg)
 }
 
-// ---------- cover (substitute) planning, admin only ----------
+// ---- cover (substitute), admin only ----
 
 // CoverPage lists the classes of the absent teacher with who can take them
 func (s *Server) CoverPage(w http.ResponseWriter, r *http.Request) {

@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Log in · {{.SchoolName}}</title>
   <script>
-    try { document.documentElement.dataset.theme = localStorage.getItem('schoolos-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
+    try { document.documentElement.dataset.theme = localStorage.getItem('classtrail-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
   </script>
+  <link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
@@ -18,7 +19,7 @@
     <h2 class="auth-title">Notices</h2>
     <ul class="notice-list">
       {{range .Notices}}
-      <li><a href="/parent/{{.ShareToken}}"><span>{{.Title}}</span><span class="text-muted text-xs">{{slice .CreatedAt 0 10}}</span></a></li>
+      <li><a href="/parent/{{.ShareToken}}"><span class="n-date">{{slice .CreatedAt 0 10}}</span><span>{{.Title}}</span></a></li>
       {{else}}
       <li class="text-muted text-sm">No notices right now.</li>
       {{end}}
@@ -53,18 +54,21 @@
       </form>
 
       {{if .DemoAccounts}}
-      <div class="demo-list">
-        <p class="demo-head">Demo accounts <span class="text-muted">· click one to log in</span></p>
-        {{range .DemoAccounts}}
-        <button type="button" class="demo-row" data-user="{{.Username}}" data-pass="{{.Password}}">
-          <span class="demo-role">{{.Role}}</span>
-          <span class="demo-name">{{.Name}}<span class="text-muted"> · {{.Detail}}</span></span>
-          <code>{{.Username}}</code>
-        </button>
-        {{end}}
-        <p class="text-muted text-xs">Passwords: head123 for the head teacher, teacher123 for teachers, student123 for students.
-          Every teacher logs in with their first name, every student with their ID (s1001, s1002 ...).</p>
-      </div>
+      <details class="demo-box">
+        <summary class="demo-toggle">Demo sign in</summary>
+        <div class="demo-list">
+          <p class="demo-head">Demo accounts <span class="text-muted">· click one to log in</span></p>
+          {{range .DemoAccounts}}
+          <button type="button" class="demo-row" data-user="{{.Username}}" data-pass="{{.Password}}">
+            <span class="demo-role">{{.Role}}</span>
+            <span class="demo-name">{{.Name}}<span class="text-muted"> · {{.Detail}}</span></span>
+            <code>{{.Username}}</code>
+          </button>
+          {{end}}
+          <p class="text-muted text-xs">Passwords: head123 for the head teacher, teacher123 for teachers, student123 for students.
+            Every teacher logs in with their first name, every student with their ID (s1001, s1002 ...).</p>
+        </div>
+      </details>
       <script>
         // a demo row fills the form and logs in
         document.querySelectorAll('.demo-row').forEach((b) => b.addEventListener('click', () => {

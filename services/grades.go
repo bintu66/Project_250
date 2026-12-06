@@ -1,5 +1,5 @@
-// Package services has the school rules (grades, flags, timetable).
-// no db and no http here, just plain functions so they are easy to test
+// Package services = school rules (grades, flags, routine).
+// no db / http here, so they are easy to test
 package services
 
 import (
@@ -8,7 +8,7 @@ import (
 	"school-monitor/models"
 )
 
-// PassMark: need 40% to pass a subject
+// need 40% to pass
 const PassMark = 40.0
 
 // grade table, highest first
@@ -25,7 +25,7 @@ var gradeBands = []struct {
 	{0, "F", 0.0},
 }
 
-// Percent gives score as % (0 if max is 0)
+// score in %, 0 if max is 0
 func Percent(score, maxScore float64) float64 {
 	if maxScore <= 0 {
 		return 0
@@ -43,10 +43,8 @@ func Grade(percent float64) (letter string, gpa float64) {
 	return "F", 0
 }
 
-// Round1 rounds to 1 decimal
 func Round1(x float64) float64 { return math.Round(x*10) / 10 }
 
-// SubjectResultFor makes the result of one subject
 func SubjectResultFor(subject string, score, maxScore float64) models.SubjectResult {
 	pct := Percent(score, maxScore)
 	letter, gpa := Grade(pct)
@@ -56,8 +54,8 @@ func SubjectResultFor(subject string, score, maxScore float64) models.SubjectRes
 	}
 }
 
-// Summarize fills the total of a report card.
-// fail in any subject = overall fail (grade F), even if average is good
+// Summarize fills the total of a report card
+// fail in one subject = fail overall, even if average is good
 func Summarize(card *models.ReportCard) {
 	card.TotalScore, card.TotalMax, card.GPA = 0, 0, 0
 	card.HasResults = len(card.Subjects) > 0

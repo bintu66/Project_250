@@ -1,17 +1,29 @@
+# secrets
 .env
+.env.*
+!.env.example
+
+# my own notes
 /docs/
 
-# Old SQLite files and test databases (the app now uses PostgreSQL)
+# old sqlite files (we use postgres now)
 *.db
 
-# Build output
-/schoolos
+# build output
+/classtrail
+/school-monitor
+*.exe
+*.test
+*.out
 /tmp/
 
-# Editor / OS files
+# logs
+*.log
+
+# editor / os
 .vscode/
 .idea/
 .DS_Store
 
-# Vercel local state
+# vercel
 .vercel

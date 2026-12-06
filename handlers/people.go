@@ -19,7 +19,7 @@ import (
 	"school-monitor/models"
 )
 
-// ---------- students (staff) ----------
+// ---- students ----
 
 // StudentsPage = list of students with class filter + search
 func (s *Server) StudentsPage(w http.ResponseWriter, r *http.Request) {
@@ -253,7 +253,7 @@ func (s *Server) StudentDelete(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, "/students", "Student deleted.")
 }
 
-// ---------- teachers ----------
+// ---- teachers ----
 
 // TeachersPage lists teachers. students only see name + subject
 func (s *Server) TeachersPage(w http.ResponseWriter, r *http.Request) {

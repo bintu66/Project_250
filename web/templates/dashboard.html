@@ -22,7 +22,7 @@
   <div class="stat"><p class="k">Teachers</p><p class="v">{{.TeacherCount}}</p><p class="s"><a class="btn-link" href="/teachers">see list</a></p></div>
   <div class="stat">
     <p class="k">Attendance today</p>
-    <p class="v">{{if .HasToday}}{{pct .TodayRate}}%{{else}}–{{end}}</p>
+    <p class="v">{{if .HasToday}}{{pct .TodayRate}}%{{else}}-{{end}}</p>
     <p class="s">{{if .HasToday}}{{.TodayMarked}} students marked{{else}}not taken yet{{end}}</p>
   </div>
   {{if .User.IsAdmin}}
@@ -34,7 +34,7 @@
   {{else if .MyClass}}
   <div class="stat">
     <p class="k">My class {{.MyClass}} today</p>
-    <p class="v">{{if .MyClassMarked}}{{.MyClassCame}}/{{.MyClassSize}}{{else}}–{{end}}</p>
+    <p class="v">{{if .MyClassMarked}}{{.MyClassCame}}/{{.MyClassSize}}{{else}}-{{end}}</p>
     <p class="s">{{if .MyClassMarked}}students came{{else}}<a class="btn-link" href="/attendance?class={{.MyClass}}">take attendance</a>{{end}}</p>
   </div>
   {{end}}

@@ -3,6 +3,7 @@ package app
 import (
 	"io/fs"
 	"net/http"
+	"time"
 
 	"github.com/gorilla/mux"
 
@@ -30,11 +31,16 @@ func Routes(s *handlers.Server) http.Handler {
 	r.PathPrefix("/static/").Handler(http.StripPrefix("/static/", cacheFor1Hour(http.FileServerFS(static))))
 	r.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) }).Methods("GET")
 	r.HandleFunc("/login", s.LoginPage).Methods("GET")
-	r.HandleFunc("/login", s.LoginPost).Methods("POST")
 	r.HandleFunc("/logout", s.Logout).Methods("POST")
 	r.HandleFunc("/forgot", s.ForgotPage).Methods("GET")
-	r.HandleFunc("/forgot", s.ForgotPost).Methods("POST")
 	r.HandleFunc("/parent/{token}", s.ParentNotice).Methods("GET")
+
+	// limit login / forgot posts per ip, so nobody can try 1000 passwords
+	ipLimiter := middleware.NewIPRateLimiter(s.Cfg.LoginIPMaxPerMinute, time.Minute)
+	authPost := r.PathPrefix("/").Subrouter()
+	authPost.Use(ipLimiter.Limit(s.TooManyRequests))
+	authPost.HandleFunc("/login", s.LoginPost).Methods("POST")
+	authPost.HandleFunc("/forgot", s.ForgotPost).Methods("POST")
 
 	// ---- logged in (the handler shows data by role) ----
 	signedIn := r.PathPrefix("/").Subrouter()

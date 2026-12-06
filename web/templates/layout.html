@@ -9,13 +9,14 @@
     // set theme + sidebar before the page shows, so it doesnt flash
     let savedTheme = null, savedSidebar = null;
     try {
-      savedTheme = localStorage.getItem('schoolos-theme');
-      savedSidebar = localStorage.getItem('schoolos-sidebar-collapsed');
+      savedTheme = localStorage.getItem('classtrail-theme');
+      savedSidebar = localStorage.getItem('classtrail-sidebar-collapsed');
     } catch (e) {}
     document.documentElement.dataset.theme = savedTheme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.sidebarCollapsed =
       savedSidebar === 'true' || (savedSidebar === null && window.matchMedia('(max-width: 767px)').matches) ? 'true' : 'false';
   </script>
+  <link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
@@ -23,7 +24,10 @@
 
   <aside class="sidebar no-print" id="app-sidebar" aria-label="Main menu">
     <div class="sidebar-scroll">
-      <div class="brand"><b>{{.SchoolName}}</b></div>
+      <a href="/" class="brand">
+        <span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 1.6 4 2.4 6 2.4s4-.8 6-2.4v-5"/><path d="M22 9v5"/></svg></span>
+        <span><b>{{.SchoolName}}</b><small>School monitor</small></span>
+      </a>
 
       {{$path := .Path}}
       <nav class="nav">
@@ -59,9 +63,9 @@
     <div class="side-foot">
       <div class="who">
         <b>{{if .User.DisplayName}}{{.User.DisplayName}}{{else}}{{.User.Username}}{{end}}</b>
-        <span class="text-muted">{{.User.RoleLabel}}</span>
+        <span>{{.User.RoleLabel}}</span>
       </div>
-      <form method="POST" action="/logout"><button type="submit" class="btn btn-sm">Sign out</button></form>
+      <form method="POST" action="/logout"><button type="submit" class="btn btn-sm btn-side">Sign out</button></form>
     </div>
   </aside>
 
@@ -73,7 +77,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
       <div class="row" style="flex-wrap: nowrap">
-        <span class="text-muted text-sm hide-phone">{{.Today}}</span>
+        <span class="today hide-phone">{{if .TodayLong}}{{.TodayLong}}{{else}}{{.Today}}{{end}}</span>
         <button type="button" class="icon-btn" data-theme-toggle aria-label="Dark mode" title="Dark mode">
           <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"/></svg>
           <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>

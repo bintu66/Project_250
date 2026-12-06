@@ -166,7 +166,7 @@ func CountAdmins() (int, error) {
 	return n, err
 }
 
-// ---------- forgot password ----------
+// ---- forgot password ----
 
 // AskNewPassword saves a "forgot password" request (only one open per user)
 func AskNewPassword(userID int) error {

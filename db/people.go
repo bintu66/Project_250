@@ -13,7 +13,7 @@ func CountPeople() (students, teachers int, err error) {
 	return students, teachers, err
 }
 
-// ---------- students ----------
+// ---- students ----
 
 const studentColumns = `id, roll_no, name, class, section, parent_phone,
 	gender, guardian_name, address, COALESCE(to_char(birth_date, 'YYYY-MM-DD'), ''), blood_group,
@@ -127,7 +127,7 @@ func DeleteStudent(id int) error {
 	return mustAffect(res, err)
 }
 
-// ---------- teachers ----------
+// ---- teachers ----
 
 func ListTeachers() ([]models.Teacher, error) {
 	rows, err := DB.Query(`SELECT id, name, email, phone, subject, designation FROM teachers

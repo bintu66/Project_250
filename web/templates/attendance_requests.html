@@ -15,7 +15,7 @@
       <tr>
         <td><a class="btn-link" href="/students/view?id={{.StudentID}}">{{.StudentName}}</a><br><span class="text-muted">class {{.Class}}, roll {{.RollNo}}</span></td>
         <td>{{.Date}}</td>
-        <td>{{if .Note}}{{.Note}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if .Note}}{{.Note}}{{else}}<span class="text-muted">-</span>{{end}}</td>
         <td>{{if .NowStatus}}{{if eq .NowStatus "excused"}}on leave{{else}}{{.NowStatus}}{{end}}{{else}}<span class="text-muted">not marked</span>{{end}}</td>
         <td class="num">
           {{if eq .Status "pending"}}

@@ -15,8 +15,8 @@ import (
 	"school-monitor/models"
 )
 
-// if the username does not exist we still compare with this dummy hash,
-// so a wrong username takes same time as a wrong password (no timing leak)
+// if username doesnt exist we still compare with this dummy hash,
+// so wrong username and wrong password take the same time
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("not-a-real-password"), bcrypt.DefaultCost)
 
 // "remember me" keeps the login for 30 days, else it ends with the browser
@@ -81,8 +81,8 @@ func (s *Server) LoginPost(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, db.ErrNotFound) {
 		hash = string(dummyHash)
 	}
-	// bcrypt hashes the typed password with the salt inside the hash and compares.
-	// real password is never saved anywhere
+	// bcrypt compare (salt is inside the hash).
+	// we never save the real password
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil || errors.Is(err, db.ErrNotFound) {
 		s.Limiter.Failed(login, time.Now())
 		// same message for wrong user and wrong password, so nobody can find user ids
@@ -139,7 +139,7 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, "/login", "You have been signed out.")
 }
 
-// ---------- settings ----------
+// ---- settings ----
 
 // SettingsPage: password form, and for admin the login list
 func (s *Server) SettingsPage(w http.ResponseWriter, r *http.Request) {
@@ -233,7 +233,7 @@ func (s *Server) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	redirectMsg(w, r, "/settings", "Password changed. Other devices have been signed out.")
 }
 
-// passwordProblem gives an error text if the password is too weak
+// passwordProblem: "" = password is ok
 func passwordProblem(p string) string {
 	switch {
 	case len(p) < 6:

@@ -81,8 +81,8 @@
         <td>{{.Class}}-{{.Section}}</td>
         <td class="num">{{.RollNo}}</td>
         <td><a class="btn-link" href="/students/view?id={{.ID}}">{{.Name}}</a></td>
-        <td>{{if .GuardianName}}{{.GuardianName}}{{else}}<span class="text-muted">–</span>{{end}}</td>
-        <td>{{if .ParentPhone}}{{.ParentPhone}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td>{{if .GuardianName}}{{.GuardianName}}{{else}}<span class="text-muted">-</span>{{end}}</td>
+        <td>{{if .ParentPhone}}{{.ParentPhone}}{{else}}<span class="text-muted">-</span>{{end}}</td>
       </tr>
     {{else}}
       <tr><td colspan="5" class="empty">{{if .Search}}Nobody matches "{{.Search}}".{{else}}No students in this class yet.{{end}}</td></tr>
