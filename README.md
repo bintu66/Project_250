@@ -4,7 +4,10 @@ A school management web app for one school (class 1 to 10), made for our
 Web Technology course project. Written in Go with PostgreSQL. The pages are
 plain HTML templates, CSS and a little JavaScript, no frontend framework.
 
-Made by **Bintu Mondal**, **SHAYON KUMAR BHOUMIK**.
+Made by **NAME:Bintu Mondal**
+        **REG:2023331095** &
+,       **NAME:SHAYON KUMAR BHOWMICK**
+        **REG:2022331077**
 
 ## Why we made this
 
